@@ -219,7 +219,11 @@ function sectionOf(q) {
 }
 
 // Full tests are timed; drills and missed-question retries are untimed practice
-const MODES = { test: 'Full test', skill: 'Skill test', role: 'Role assessment', drill: 'Section drill', topic: 'Topic practice', missed: 'Missed questions' }
+const MODES = { test: 'Full test', skill: 'Skill test', role: 'Role assessment', drill: 'Section drill', topic: 'Topic practice', missed: 'Missed questions', featured: 'SWE Intern OA' }
+// Fixed sets opened from the start page. Question ids stay in this order.
+const FEATURED = [
+  { key: 'swe-oa', name: 'SWE Intern OA Drill', minutes: 60, ids: ['algo-counting-triplets', 'algo-max-reward-points'] },
+]
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard']
 const DRILL_MCQ = 10
 const DRILL_CODE = 3
@@ -242,7 +246,7 @@ const templateDifficulty = (t) => templateInfo(t).difficulty
 const templateTopic = (t) => templateInfo(t).topic
 const difficultyOf = (q) => q.difficulty || 'Medium'
 const typeMatches = (type, want) => !want || (want === 'mcq' ? type === 'mcq' || type === 'multi' : type === want)
-const isTimed = (a) => ['test', 'skill', 'role'].includes(a?.mode ?? 'test')
+const isTimed = (a) => ['test', 'skill', 'role'].includes(a?.mode ?? 'test') || (a?.mode === 'featured' && !!a.timed)
 
 // Prefer the questions seen least; break ties randomly. plan is a list of {key, count}.
 // Each template counts as one item in the pool; when it's picked it makes a brand new question.
@@ -362,6 +366,35 @@ function startAttempt(mode = 'test', section = null, topic = null, difficulty = 
   render()
 }
 
+// One fixed set of bank questions, timed or not. Used by the SWE Intern OA card on the start page.
+function startFeatured(key, timed) {
+  const spec = FEATURED.find((f) => f.key === key)
+  if (!spec || spec.ids.some((id) => !QUESTIONS.has(id))) return
+  const seen = load(KEYS.seen, {})
+  for (const id of spec.ids) seen[id] = (seen[id] || 0) + 1
+  save(KEYS.seen, seen)
+  state.attempt = {
+    id: Date.now().toString(36),
+    mode: 'featured',
+    section: spec.key,
+    timed: !!timed,
+    coach: true,
+    durationMs: spec.minutes * 60 * 1000,
+    startedAt: Date.now(),
+    questionIds: [...spec.ids],
+    extra: {},
+    answers: {},
+    selfMarks: {},
+    customInputs: {},
+  }
+  state.index = 0
+  state.runs = {}
+  state.view = 'test'
+  saveAttempt()
+  warmUp()
+  render()
+}
+
 function warmUp() {
   Runner.loadSql().catch(() => {})
   if (state.attempt.questionIds.some((id) => QUESTIONS.get(id)?.type === 'python')) Runner.warmPython()?.catch(() => {})
@@ -420,13 +453,18 @@ async function grade(attempt) {
         const r = await Runner.runSql(q, a)
         results[id] = { points: r.pass ? CODE_POINTS : 0, status: r.pass ? 'correct' : 'wrong', detail: r.error ? `Error: ${r.error}` : r.reason }
       } else {
-        const r = await withTimeout(Runner.runPython(q, a), 60000, 'Python took too long to load')
+        const r = await withTimeout(
+          runPythonSuite(q, a, q.hiddenTests?.length ? 'all' : 'sample'),
+          60000,
+          'Python took too long to load or run',
+        )
         const passed = r.tests.filter((t) => t.pass).length
-        const points = Math.round((CODE_POINTS * passed * 10) / r.tests.length) / 10
+        const points = r.tests.length ? Math.round((CODE_POINTS * passed * 10) / r.tests.length) / 10 : 0
+        const hiddenNote = q.hiddenTests?.length ? ', including hidden cases' : ''
         results[id] = {
           points,
           status: passed === r.tests.length ? 'correct' : passed ? 'partial' : 'wrong',
-          detail: r.error ? `Your code raised ${r.error}` : `${passed} of ${r.tests.length} sample tests passed.`,
+          detail: r.error && passed === 0 ? `Your code raised ${r.error}` : `${passed} of ${r.tests.length} tests passed${hiddenNote}.`,
         }
       }
     } catch (e) {
@@ -629,14 +667,30 @@ function progressTab(past) {
       }).join('')}</tbody></table></section>`
 }
 
+function featuredHtml() {
+  return `<section class="card featured-oa">
+      <p class="eyebrow">Featured</p>
+      <div class="home-head"><div>
+        <h2>SWE Intern OA Drill (2 Coding · 60 min)</h2>
+        <p class="lede">Counting Triplets and Maximum Reward Points, in Python 3. The same two problems every time. Run the samples, run the hidden tests, try your own input, and open hints or the reference solution when you want them. Both problems are also in the Problem Solving bank.</p>
+      </div></div>
+      <div class="mode-row">
+        <button class="mode" data-featured="swe-oa" data-timed="1"><span class="mode-title">Start timed drill</span><span class="mode-sub">2 coding problems · 60 min</span></button>
+        <button class="mode" data-featured="swe-oa" data-timed="0"><span class="mode-title">Practice untimed</span><span class="mode-sub">Same two problems, no clock</span></button>
+      </div>
+    </section>`
+}
+
 function renderStart() {
   const past = history()
   const tab = load(KEYS.homeTab, 'subjects')
   const body = tab === 'tests' ? testsTab() : tab === 'progress' ? progressTab(past) : subjectsTab()
+  const featured = tab === 'progress' ? '' : featuredHtml()
   app.innerHTML = `
     <header class="topbar"><div class="brand">DS <span>Practice</span> <small>· Data interview practice</small></div><div class="spacer"></div>${themeButton()}</header>
     <main class="page">
       <nav class="home-tabs" role="tablist" aria-label="Home">${HOME_TABS.map(([k, label]) => `<button role="tab" class="home-tab${tab === k ? ' on' : ''}" aria-selected="${tab === k}" data-home-tab="${k}">${label}${k === 'progress' && past.length ? ` <span class="badge">${past.length}</span>` : ''}</button>`).join('')}</nav>
+      ${featured}
       ${body}
     </main>
     <footer class="site-foot">
@@ -655,6 +709,7 @@ function renderStart() {
     save(KEYS.level, b.dataset.level === 'Any' ? null : b.dataset.level)
     renderStart()
   }))
+  app.querySelectorAll('[data-featured]').forEach((b) => b.addEventListener('click', () => startFeatured(b.dataset.featured, b.dataset.timed === '1')))
   $('#start')?.addEventListener('click', () => startAttempt('test'))
   $('#missed')?.addEventListener('click', () => startAttempt('missed'))
   app.querySelectorAll('[data-drill]').forEach((b) => b.addEventListener('click', () => startAttempt('drill', b.dataset.drill, null, level())))
@@ -680,6 +735,10 @@ function renderStart() {
 function attemptLabel(a) {
   const mode = a.mode ?? 'test'
   const level = a.difficulty ? ` (${a.difficulty})` : ''
+  if (mode === 'featured') {
+    const spec = FEATURED.find((f) => f.key === a.section)
+    return `${spec?.name ?? MODES.featured}${a.timed ? '' : ' (untimed)'}`
+  }
   if (mode === 'skill' || mode === 'role') return `${MODES[mode]}: ${SKILL[a.section]?.name ?? a.section}${level}`
   if (mode === 'topic') return `${MODES.topic}: ${a.topic}${level}`
   return `${MODES[mode]}${a.section ? `: ${SECTION[a.section].name}` : ''}${level}`
@@ -793,6 +852,9 @@ function problemHtml(q, reviewing) {
         t.setup ? `<code>${esc(text(t.setup)).replace(/\n/g, '; ')}</code>, then ` : ''}<code>${esc(t.expr)}</code> ${
         t.raises ? `raises <code>${esc(t.raises)}</code>` : `returns <code>${esc(t.expect)}</code>`}</li>`).join('')}</ul>`
     }
+    if (q.hiddenTests?.length) {
+      extra += `<p class="hidden-note">${q.hiddenTests.length} hidden tests are not listed. They use larger inputs. Run all tests to check them. Each one shows how long it took.</p>`
+    }
   }
   let review = ''
   if (reviewing) {
@@ -805,15 +867,28 @@ function problemHtml(q, reviewing) {
   }
   const hintsShown = state.attempt.hints?.[q.id] || 0
   const steps = q.approach || []
-  const hints = !reviewing && !isTimed(state.attempt) && steps.length
+  const hintsOn = !reviewing && steps.length && (state.attempt.coach || !isTimed(state.attempt))
+  const hints = hintsOn
     ? `<div class="hint-box">${steps.slice(0, hintsShown).map((h, i) => `<p><strong>Hint ${i + 1}.</strong> ${inline(h)}</p>`).join('')}
         ${hintsShown < steps.length ? `<button class="btn btn-quiet hint-btn" id="hint">${hintsShown ? 'Next hint' : 'Show a hint'} (${hintsShown + 1} of ${steps.length})</button>` : ''}</div>`
     : ''
+  const allowSolution = !reviewing && isCode(q) && text(q.solution) && (state.attempt.coach || (!isTimed(state.attempt) && q.playground))
+  let solutionToggle = ''
+  if (allowSolution) {
+    const open = !!state.attempt.revealed?.[q.id]
+    solutionToggle = `<div class="sol-toggle">
+      <button class="btn" id="toggle-solution" type="button">${open ? 'Hide reference solution' : 'Show reference solution'}</button>
+      ${open ? `<h4>Reference solution</h4><pre class="solution">${esc(text(q.solution))}</pre>
+        ${q.walkthrough?.length ? `<div class="approach walkthrough"><h4>Line by line</h4><ol>${q.walkthrough.map((w) => `<li>${inline(w)}</li>`).join('')}</ol></div>` : ''}
+        ${q.mistakes?.length ? `<div class="approach mistakes"><h4>Common mistakes</h4><ul>${q.mistakes.map((m) => `<li>${inline(m)}</li>`).join('')}</ul></div>` : ''}
+        <p class="hidden-note">Practice only. Hide this before you try the problem again from scratch.</p>` : ''}
+    </div>`
+  }
   return `<div class="q-title">
       ${reviewing ? '' : `<button class="bookmark${flagged ? ' on' : ''}" id="flag" aria-pressed="${flagged ? 'true' : 'false'}" title="Bookmark this question to come back to">${flagged ? '★' : '☆'}</button>`}
       <h1>${esc(q.title)}</h1></div>
     <p class="q-meta">${esc(sec.name)} · ${plural(maxPoints(q), 'point')}${q.difficulty ? ` · <span class="diff diff-${q.difficulty.toLowerCase()}">${esc(q.difficulty)}</span>` : ''}${reviewing ? '' : ` · Question ${state.index + 1} of ${state.attempt.questionIds.length}`}</p>
-    <div class="problem">${md(q.prompt)}${hints}${extra}${review}</div>`
+    <div class="problem">${md(q.prompt)}${hints}${extra}${solutionToggle}${review}</div>`
 }
 
 function multiHtml(q, reviewing) {
@@ -876,6 +951,8 @@ function codeHtml(q, reviewing) {
         <button class="btn${self === undefined || self === null ? ' on' : ''}" data-mark="auto">Use automatic grade</button></div></div>`
   }
   const open = state.drawerOpen && state.runs[q.id]
+  const runLabel = sql ? 'Run Query' : (q.hiddenTests?.length ? 'Run samples' : 'Run Code')
+  const runAll = q.hiddenTests?.length ? '<button class="btn" id="run-all" type="button" title="Runs the sample tests and the larger hidden tests">Run all tests</button>' : ''
   return `${selfMark}<div class="code-pane">
       <div class="code-head"><label class="lang-label" for="lang">Language</label>
         <select id="lang" class="lang-select" title="${sql ? 'Runs on SQLite with MySQL date and string functions added' : 'Runs on CPython 3.12 (Pyodide)'}">
@@ -883,16 +960,48 @@ function codeHtml(q, reviewing) {
         <span class="spacer"></span><button class="btn-link" id="reset">Reset code</button></div>
       <div class="editor"><pre class="gutter" aria-hidden="true">${lineNumbers(code)}</pre>
         <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor">${esc(code)}</textarea></div>
+      ${q.type === 'python' && q.playground ? customBoxHtml(q) : ''}
       <div class="drawer${open ? ' open' : ''}" id="output">${outputHtml(q)}</div>
       <div class="code-foot">
         <button class="drawer-toggle" id="drawer-toggle" aria-expanded="${open ? 'true' : 'false'}">${open ? '▾' : '▴'} Test Results</button>
         <span class="spacer"></span><span class="hint">Ctrl/Cmd + Enter</span>
-        <button class="btn btn-run" id="run">▷ ${sql ? 'Run Query' : 'Run Code'}</button></div></div>`
+        ${runAll}
+        <button class="btn btn-run" id="run" type="button">▷ ${runLabel}</button></div></div>`
+}
+
+function customBoxHtml(q) {
+  const snippet = state.attempt.customInputs?.[q.id] ?? text(q.playground)
+  const open = state.attempt.customOpen?.[q.id] ? ' open' : ''
+  return `<details class="custom-box" id="custom-box"${open}>
+      <summary>Custom input</summary>
+      <p class="custom-help">Edit the values and run. The return value and anything you print open in Test Results. This is not graded.</p>
+      <textarea id="custom-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Custom input">${esc(snippet)}</textarea>
+      <div class="custom-actions">
+        <button class="btn btn-run" id="run-custom" type="button">Run custom input</button>
+        <button class="btn-link" id="reset-custom" type="button">Reset input</button>
+      </div>
+    </details>`
+}
+
+function customResultHtml(run) {
+  if (run.status === 'running') {
+    return `<div class="verdict"><span class="badge wait">Running</span><span>Running your custom input…</span></div>`
+  }
+  if (run.status === 'error') {
+    return `<div class="verdict"><span class="badge fail">Error</span><span>Could not run.</span></div><div class="errbox">${esc(run.message)}</div>`
+  }
+  const r = run.result || {}
+  return `<div class="verdict"><span class="badge ${r.error ? 'fail' : 'pass'}">${r.error ? 'Error' : 'Custom input'}</span><span>Not graded.</span></div>
+    ${r.error ? `<div class="errbox">${esc(r.error)}</div>${coach(pyCoach({ message: r.error }))}` : ''}
+    ${r.value != null ? `<h4>Result</h4><pre class="sample-out">${esc(r.value)}</pre>` : ''}
+    <h4>Printed (stdout)</h4><pre class="sample-out">${r.stdout ? esc(r.stdout) : '(no output)'}</pre>`
 }
 
 // Turn a failed Python test into a pointer at the likely mistake
 function pyCoach(t) {
   const msg = t.message || ''
+  if (/was stopped|ran for more than/i.test(msg)) return 'The run was stopped because it took too long. A loop that never ends does this, and so does a triple loop once the array has a few hundred items.'
+  if (/Skipped because an earlier hidden/.test(msg)) return 'An earlier hidden test used up the time limit, so this one did not run.'
   if (/IndentationError/.test(msg)) return "Python found a block with no code in it. Replace the stub's \"# Write your code here\" comment with your code, indented under the def line."
   if (/NameError/.test(msg)) return "A name isn't defined: check spelling and capitalization, and that it's defined before it's used."
   if (/AttributeError/.test(msg) && /NoneType/.test(msg)) return 'Something is None where an object was expected. Check that your functions return a value.'
@@ -944,9 +1053,11 @@ const coach = (text) => (text ? `<p class="coach"><strong>Tip:</strong> ${esc(te
 function outputHtml(q) {
   const run = state.runs[q.id]
   if (!run) return '<p class="null">Run your code to see results here.</p>'
+  if (run.scope === 'custom') return customResultHtml(run)
   if (run.status === 'running') {
     const note = q.type === 'python' && Runner.pythonState() !== 'ready' ? ' The first Python run downloads the interpreter (about 10 MB), so it can take a few seconds.' : ''
-    return `<div class="verdict"><span class="badge wait">Running</span><span>Running your code…${note}</span></div>`
+    const which = run.scope === 'all' ? 'all tests, including hidden cases. Larger inputs can take a few seconds.' : 'your code…'
+    return `<div class="verdict"><span class="badge wait">Running</span><span>Running ${which}${note}</span></div>`
   }
   if (run.status === 'error') {
     return `<div class="verdict"><span class="badge fail">Error</span><span>Could not run.</span></div><div class="errbox">${esc(run.message)}</div>`
@@ -962,7 +1073,9 @@ function outputHtml(q) {
   }
   const passed = r.tests.filter((t) => t.pass).length
   const all = passed === r.tests.length
-  const head = `<div class="verdict"><span class="badge ${all ? 'pass' : 'fail'}">${all ? 'Accepted' : 'Wrong Answer'}</span><span>${passed}/${r.tests.length} test cases passed.</span></div>
+  const scopeLabel = run.scope === 'all' && q.hiddenTests?.length ? ' tests passed, including hidden' : ' sample tests passed'
+  const head = `<div class="verdict"><span class="badge ${all ? 'pass' : 'fail'}">${all ? 'Accepted' : 'Wrong Answer'}</span><span>${passed}/${r.tests.length}${scopeLabel}.</span></div>
+    ${run.scope === 'all' ? slowNote(r.tests) : ''}
     ${r.error ? `<div class="errbox">Your code has an error:\n${esc(r.error)}</div>${coach(pyCoach({ message: r.error }))}` : ''}`
   if (r.tests.some((t) => 'stdin' in t)) {
     const firstFail = r.tests.findIndex((t) => !t.pass)
@@ -976,9 +1089,22 @@ function outputHtml(q) {
           ${t.debug ? `<h4>Debug output (printed, not graded)</h4><pre class="sample-out">${esc(t.debug)}</pre>` : ''}` : ''}
       </details>`).join('')}`
   }
-  return `${head}<ul class="tests">${r.tests.map((t) => `<li class="${t.pass ? 'ok' : 'bad'}"><span class="mark">${t.pass ? '✓' : '✗'}</span><span class="t-name">${esc(t.name)}</span>
-      ${t.pass ? '' : `<span class="t-msg">${esc(t.message)}</span>${coach(pyCoach(t))}`}</li>`).join('')}</ul>
+  return `${head}<ul class="tests">${r.tests.map((t) => `<li class="${t.pass ? 'ok' : 'bad'}"><span class="mark">${t.pass ? '✓' : '✗'}</span><span class="t-name">${esc(t.name)}</span>${t.hidden ? ' <span class="tag soft">Hidden</span>' : ''}${(t.hidden || run.scope === 'all') && typeof t.seconds === 'number' ? `<span class="t-time">${t.seconds.toFixed(3)}s</span>` : ''}
+      ${t.pass ? '' : `<span class="t-msg">${esc(t.message)}</span>${coach(pyCoach(t))}`}
+      ${ioPair(t)}</li>`).join('')}</ul>
     ${r.stdout ? `<h4>What you printed</h4><pre class="stdout">${esc(r.stdout)}</pre>` : ''}`
+}
+
+function ioPair(t) {
+  if (t.expected == null || (t.pass && !t.hidden)) return ''
+  return `<div class="io-pair"><div><h4>Expected</h4><pre class="sample-out">${esc(t.expected)}</pre></div><div><h4>Actual</h4><pre class="sample-out">${esc(t.actual ?? '(none)')}</pre></div></div>`
+}
+
+function slowNote(tests) {
+  const slow = (tests || []).filter((t) => t.pass && typeof t.seconds === 'number' && t.seconds >= 0.3)
+  if (!slow.length) return ''
+  const worst = slow.reduce((a, b) => (a.seconds > b.seconds ? a : b))
+  return coach(`${worst.name} passed in ${worst.seconds.toFixed(2)}s. On these inputs an efficient solution is usually under 0.05s. A triple loop does much more work as n grows.`)
 }
 
 function renderPaused() {
@@ -1051,6 +1177,15 @@ function renderTest() {
     const pane = $('.hr-problem')
     if (pane && keep !== undefined) pane.scrollTop = keep
   })
+  $('#toggle-solution')?.addEventListener('click', () => {
+    a.revealed = a.revealed || {}
+    a.revealed[q.id] = !a.revealed[q.id]
+    saveAttempt()
+    const keep = $('.hr-problem')?.scrollTop
+    render()
+    const pane = $('.hr-problem')
+    if (pane && keep !== undefined) pane.scrollTop = keep
+  })
   $('#flag')?.addEventListener('click', () => {
     a.flags = a.flags || {}
     if (a.flags[q.id]) delete a.flags[q.id]
@@ -1095,6 +1230,8 @@ async function showSampleOutput(q) {
 function go(i) {
   if (i < 0 || i >= state.attempt.questionIds.length) return
   state.index = i
+  state.attempt.index = i
+  saveAttempt()
   render()
   window.scrollTo(0, 0)
 }
@@ -1175,7 +1312,25 @@ function wireEditor(q) {
       insertText(ta, `\n${indent}`)
     }
   })
-  $('#run').addEventListener('click', () => runCode(q))
+  $('#run').addEventListener('click', () => runCode(q, 'sample'))
+  $('#run-all')?.addEventListener('click', () => runCode(q, 'all'))
+  const customTa = $('#custom-code')
+  customTa?.addEventListener('input', () => {
+    state.attempt.customInputs = state.attempt.customInputs || {}
+    state.attempt.customInputs[q.id] = customTa.value
+    saveAttempt()
+  })
+  document.getElementById('custom-box')?.addEventListener('toggle', (e) => {
+    state.attempt.customOpen = state.attempt.customOpen || {}
+    state.attempt.customOpen[q.id] = e.target.open
+    saveAttempt()
+  })
+  $('#run-custom')?.addEventListener('click', () => runCustomInput(q))
+  $('#reset-custom')?.addEventListener('click', () => {
+    if (state.attempt.customInputs) delete state.attempt.customInputs[q.id]
+    saveAttempt()
+    if (customTa) customTa.value = text(q.playground)
+  })
   $('#drawer-toggle').addEventListener('click', () => {
     state.drawerOpen = !document.getElementById('output').classList.contains('open')
     setDrawer(state.drawerOpen)
@@ -1189,19 +1344,64 @@ function wireEditor(q) {
   })
 }
 
-async function runCode(q) {
+async function runPythonSuite(q, code, scope) {
+  // Questions that load pandas or numpy need a long first run. Hidden cases stay on a short cap so a triple loop stops.
+  const sampleLimit = q.packages?.length ? 90000 : 8000
+  const sample = await Runner.runPython(q, code, { tests: q.tests, timeLimit: sampleLimit })
+  if (scope !== 'all' || !q.hiddenTests?.length) return sample
+  if (sample.error) {
+    const skipped = q.hiddenTests.map((t) => ({
+      name: t.name, pass: false, hidden: true, message: 'Skipped because your code did not run.',
+    }))
+    return { ...sample, tests: [...sample.tests, ...skipped] }
+  }
+  const hiddenTests = []
+  let stdout = sample.stdout || ''
+  for (let i = 0; i < q.hiddenTests.length; i++) {
+    const t = q.hiddenTests[i]
+    try {
+      const r = await Runner.runPython(q, code, { tests: [{ ...t, hidden: true }], timeLimit: 8000 })
+      if (r.stdout) stdout += (stdout && !stdout.endsWith('\n') ? '\n' : '') + r.stdout
+      hiddenTests.push(...r.tests)
+    } catch (e) {
+      hiddenTests.push({ name: t.name, pass: false, hidden: true, message: e.message })
+      for (const u of q.hiddenTests.slice(i + 1)) {
+        hiddenTests.push({ name: u.name, pass: false, hidden: true, message: 'Skipped because an earlier hidden test ran too long.' })
+      }
+      break
+    }
+  }
+  return { error: sample.error, stdout, tests: [...sample.tests, ...hiddenTests] }
+}
+
+async function runCode(q, scope = 'sample') {
   const ta = $('#code')
   if (!ta) return
   const code = ta.value
-  state.runs[q.id] = { status: 'running' }
+  state.runs[q.id] = { status: 'running', scope }
   showOutput(q)
   try {
-    const result = q.type === 'sql' ? await Runner.runSql(q, code) : await Runner.runPython(q, code)
-    state.runs[q.id] = { status: 'done', result }
+    const result = q.type === 'sql' ? await Runner.runSql(q, code) : await runPythonSuite(q, code, scope)
+    state.runs[q.id] = { status: 'done', scope, result }
   } catch (e) {
-    state.runs[q.id] = { status: 'error', message: e.message }
+    state.runs[q.id] = { status: 'error', scope, message: e.message }
   }
-  if (current() === q) showOutput(q)
+  if (current()?.id === q.id) showOutput(q)
+}
+
+async function runCustomInput(q) {
+  const ta = $('#code')
+  const custom = $('#custom-code')
+  if (!ta || !custom) return
+  state.runs[q.id] = { status: 'running', scope: 'custom' }
+  showOutput(q)
+  try {
+    const result = await Runner.runCustom(q, ta.value, custom.value, q.packages?.length ? 90000 : 8000)
+    state.runs[q.id] = { status: 'done', scope: 'custom', result }
+  } catch (e) {
+    state.runs[q.id] = { status: 'error', scope: 'custom', message: e.message }
+  }
+  if (current()?.id === q.id) showOutput(q)
 }
 
 function setDrawer(open) {
@@ -1219,6 +1419,7 @@ function showOutput(q) {
   box.innerHTML = outputHtml(q)
   state.drawerOpen = true
   setDrawer(true)
+  if (window.innerWidth < 900) box.scrollIntoView({ block: 'nearest' })
 }
 
 // ---------- Results ----------
@@ -1252,7 +1453,7 @@ function renderResults() {
           <div><div class="stat-label">Time used</div><div class="stat-value">${clock(used)}${isTimed(a) ? ` <span style="font-size:0.9rem;color:var(--text-soft)">of ${clock(durationOf(a))}</span>` : ''}</div></div>
         </div>
         <div class="actions"><button class="btn btn-primary" id="new">Start a new test</button><button class="btn" id="review">Review answers</button>
-          ${['drill', 'topic', 'skill', 'role'].includes(a.mode) ? `<button class="btn" id="again">${a.mode === 'skill' || a.mode === 'role' ? 'Take this test again' : 'Practice this again'}</button>` : ''}</div>
+          ${['drill', 'topic', 'skill', 'role', 'featured'].includes(a.mode) ? `<button class="btn" id="again">${a.mode === 'skill' || a.mode === 'role' || (a.mode === 'featured' && a.timed) ? 'Take this test again' : 'Practice this again'}</button>` : ''}</div>
       </section>
       <section class="card">
         <h2>By section</h2>
@@ -1277,7 +1478,10 @@ function renderResults() {
     </main>`
   $('#home').addEventListener('click', () => { state.view = 'start'; render() })
   $('#new').addEventListener('click', () => startAttempt('test'))
-  $('#again')?.addEventListener('click', () => startAttempt(a.mode, a.section, a.topic, a.difficulty))
+  $('#again')?.addEventListener('click', () => {
+    if (a.mode === 'featured') startFeatured(a.section, !!a.timed)
+    else startAttempt(a.mode, a.section, a.topic, a.difficulty)
+  })
   $('#review').addEventListener('click', () => openReview(0))
   app.querySelectorAll('[data-review]').forEach((row) => row.addEventListener('click', () => openReview(+row.dataset.review)))
 }
@@ -1296,7 +1500,8 @@ document.addEventListener('keydown', (e) => {
   const q = current()
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && isCode(q) && e.target.id !== 'code') {
     e.preventDefault()
-    runCode(q)
+    if (e.target.id === 'custom-code') runCustomInput(q)
+    else runCode(q, 'sample')
     return
   }
   // Plain-key shortcuts only when focus isn't in an editor or on a control that uses the key itself
@@ -1324,7 +1529,8 @@ function boot() {
   if (saved && !saved.submittedAt && saved.questionIds?.every((id) => QUESTIONS.has(id))) {
     state.attempt = saved
     state.attempt.selfMarks ??= {}
-    state.index = 0
+    const maxIndex = saved.questionIds.length - 1
+    state.index = Number.isInteger(saved.index) ? Math.min(Math.max(saved.index, 0), maxIndex) : 0
     state.view = 'test'
     warmUp()
     if (isTimed(saved) && remaining() <= 0) {
