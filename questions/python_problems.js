@@ -2516,6 +2516,269 @@ window.BANK = (window.BANK || []).concat(
       "Pushing bare lists or objects that can't be compared when values tie (the index in the tuple avoids that).",
       "Dropping duplicates with a set."
     ]
-  }
+  },
+    {
+      "id": "algo-counting-triplets",
+      "section": "algo",
+      "type": "python",
+      "difficulty": "Medium",
+      "topic": "Arrays and hashing",
+      "title": "Counting Triplets",
+      "prompt": [
+        "Problem Solving (Basic). Given an integer array `arr` of length `n` and an integer `d`, return the number of index triplets `(i, j, k)` with `0 <= i < j < k < n` such that `(arr[i] + arr[j] + arr[k]) % d == 0`.",
+        "",
+        "Count triplets by index. Equal values at different positions are different triplets.",
+        "",
+        "Write `getTripletCount(arr, d)`.",
+        "",
+        "Constraints:",
+        "",
+        "- `3 <= n <= 10^3`",
+        "- `1 <= arr[i] <= 10^9`",
+        "- `1 <= d <= 10^9`",
+        "",
+        "```",
+        "getTripletCount([3, 3, 4, 7, 8], 5)   # 3",
+        "# (0, 1, 2): 3 + 3 + 4 = 10",
+        "# (0, 2, 4): 3 + 4 + 8 = 15",
+        "# (1, 2, 4): 3 + 4 + 8 = 15",
+        "```",
+        "",
+        "The sample tests below include that example, a zero-match array of length 3, duplicates, `d = 1`, and values of `10^9`. Hidden tests use arrays of a few hundred values and are not listed. Run all tests to check them. A triple loop is correct and much slower than a double loop once `n` is a few hundred."
+      ],
+      "starter": [
+        "def getTripletCount(arr, d):",
+        "    # Write your code here",
+        "    pass",
+        ""
+      ],
+      "solution": [
+        "def getTripletCount(arr, d):",
+        "    # left[r] = how many indices i < j have arr[i] % d == r",
+        "    left = {}",
+        "    count = 0",
+        "    for j in range(len(arr)):",
+        "        for k in range(j + 1, len(arr)):",
+        "            need = (-(arr[j] + arr[k])) % d",
+        "            count += left.get(need, 0)",
+        "        rem = arr[j] % d",
+        "        left[rem] = left.get(rem, 0) + 1",
+        "    return count",
+        ""
+      ],
+      "tests": [
+        {
+          "name": "Example",
+          "setup": "",
+          "expr": "getTripletCount([3, 3, 4, 7, 8], 5)",
+          "expect": "3"
+        },
+        {
+          "name": "Several matches",
+          "setup": "",
+          "expr": "getTripletCount([1, 2, 3, 4, 5], 3)",
+          "expect": "4"
+        },
+        {
+          "name": "All duplicates divisible",
+          "setup": "",
+          "expr": "getTripletCount([5, 5, 5, 5], 5)",
+          "expect": "4"
+        },
+        {
+          "name": "Minimum length, no match",
+          "setup": "",
+          "expr": "getTripletCount([1, 1, 1], 5)",
+          "expect": "0"
+        },
+        {
+          "name": "Large values",
+          "setup": "",
+          "expr": "getTripletCount([10**9, 10**9, 10**9], 3)",
+          "expect": "1"
+        },
+        {
+          "name": "d equals 1",
+          "setup": "",
+          "expr": "getTripletCount([2, 4, 6, 8], 1)",
+          "expect": "4"
+        }
+      ],
+      "hiddenTests": [
+        {
+          "name": "Hidden: n=200 mixed remainders",
+          "hidden": true,
+          "setup": "",
+          "expr": "getTripletCount([(i * i + 3 * i + 1) % 50 + 1 for i in range(200)], 7)",
+          "expect": "186352"
+        },
+        {
+          "name": "Hidden: n=450 large values",
+          "hidden": true,
+          "setup": "",
+          "expr": "getTripletCount([10**9 - (i % 97) for i in range(450)], 10**9)",
+          "expect": "10"
+        },
+        {
+          "name": "Hidden: n=500, every triplet (d=1)",
+          "hidden": true,
+          "setup": "",
+          "expr": "getTripletCount([2, 4, 6, 8] * 125, 1)",
+          "expect": "20708500"
+        }
+      ],
+      "playground": [
+        "arr = [3, 3, 4, 7, 8]",
+        "d = 5",
+        "getTripletCount(arr, d)"
+      ],
+      "approach": [
+        "The condition only cares about remainders: `(arr[i] + arr[j] + arr[k]) % d == 0` is the same statement about `arr[i] % d`, `arr[j] % d`, and `arr[k] % d`.",
+        "Three nested loops over `i < j < k` are correct. They do about `n^3 / 6` additions. At `n = 500` that is already tens of times more work than a double loop, and at `n = 1000` it is on the order of a billion steps.",
+        "Fix the later pair `(j, k)` with `j < k`. The remainder still needed from some `i < j` is `(-(arr[j] + arr[k])) % d`. In Python that `%` is already in `0 .. d - 1`, even when the inside is negative.",
+        "Keep a dictionary of how many times each remainder has appeared at indices before `j`. For every `k > j`, add the dictionary count of the needed remainder. After that inner loop, record `arr[j] % d`. Each triplet is counted once, when `j` is the middle index.",
+        "Do not allocate a list of length `d`. `d` can be `10^9`, so that list does not fit in memory. A dictionary stores only remainders you have actually seen, at most `n` of them. Time is `O(n^2)` and extra space is `O(n)`."
+      ],
+      "walkthrough": [
+        "`left = {}`: remainder -> count, for indices `i` that are already behind `j`.",
+        "The outer loop picks `j`. The inner loop picks every `k` strictly after `j`.",
+        "`need = (-(arr[j] + arr[k])) % d`: the remainder `i` must have so the three remainders sum to a multiple of `d`.",
+        "`count += left.get(need, 0)`: every stored index is `< j`, and `k > j`, so each hit is a real triplet `i < j < k`.",
+        "`left[arr[j] % d] = left.get(rem, 0) + 1` runs after the inner loop. Doing it before would let `i` equal `j`."
+      ],
+      "mistakes": [
+        "Three nested loops. The answer is right, and the hidden tests get much slower once `n` is a few hundred.",
+        "A list of length `d` to store counts. `d` goes up to `10^9`, so that list cannot be allocated. Use a dictionary.",
+        "Adding `arr[j]` to the dictionary before the inner loop, which counts a pair with `i = j`.",
+        "Writing the needed remainder as `d - (arr[j] + arr[k]) % d` and forgetting that a `0` remainder must stay `0`, not turn into `d`.",
+        "Counting unique values instead of index triplets. `[5, 5, 5, 5]` with `d = 5` has 4 triplets, not 1.",
+        "Counting every order of the three indices, which multiplies the answer by 6. The loops have to keep `i < j < k`."
+      ]
+    },
+    {
+      "id": "algo-max-reward-points",
+      "section": "algo",
+      "type": "python",
+      "difficulty": "Medium",
+      "topic": "Greedy",
+      "title": "Maximum Reward Points",
+      "prompt": [
+        "Problem Solving (Intermediate). Two interns split `n` tasks. Each task is done by exactly one of them. Intern 1 earns `reward_1[i]` points for task `i`, and intern 2 earns `reward_2[i]`. Intern 1 must complete exactly `k` tasks, and intern 2 completes the other `n - k`. Return the maximum combined points.",
+        "",
+        "Write `getMaximumRewardPoints(k, reward_1, reward_2)`.",
+        "",
+        "Constraints:",
+        "",
+        "- `1 <= n <= 10^5`",
+        "- `0 <= k <= n`",
+        "- `1 <= reward_1[i], reward_2[i] <= 10^9`",
+        "",
+        "```",
+        "getMaximumRewardPoints(3, [5, 4, 3, 2, 1], [1, 2, 3, 4, 5])   # 21",
+        "# intern 1 takes the first three tasks (5 + 4 + 3)",
+        "# intern 2 takes the last two (4 + 5)",
+        "```",
+        "",
+        "Giving intern 1 the `k` largest `reward_1` values is not always best. For `k = 1`, `reward_1 = [5, 10, 15]`, `reward_2 = [1, 9, 14]`, the best total is 28 (intern 1 takes the first task only). Giving intern 1 the 15 scores 25.",
+        "",
+        "Sample tests cover `k = 0`, `k = n`, all-negative gains, and that trap. Hidden tests use larger `n` and values up to `10^9`. Sort the per-task gains. Anything quadratic in `n` is too slow at `10^5`."
+      ],
+      "starter": [
+        "def getMaximumRewardPoints(k, reward_1, reward_2):",
+        "    # Write your code here",
+        "    pass",
+        ""
+      ],
+      "solution": [
+        "def getMaximumRewardPoints(k, reward_1, reward_2):",
+        "    # Start from intern 2 doing every task, then move the k best gains to intern 1.",
+        "    base = sum(reward_2)",
+        "    diffs = sorted((a - b for a, b in zip(reward_1, reward_2)), reverse=True)",
+        "    return base + sum(diffs[:k])",
+        ""
+      ],
+      "tests": [
+        {
+          "name": "Example",
+          "setup": "",
+          "expr": "getMaximumRewardPoints(3, [5, 4, 3, 2, 1], [1, 2, 3, 4, 5])",
+          "expect": "21"
+        },
+        {
+          "name": "k is 0",
+          "setup": "",
+          "expr": "getMaximumRewardPoints(0, [10, 20, 30], [1, 2, 3])",
+          "expect": "6"
+        },
+        {
+          "name": "k equals n",
+          "setup": "",
+          "expr": "getMaximumRewardPoints(3, [10, 20, 30], [1, 2, 3])",
+          "expect": "60"
+        },
+        {
+          "name": "All negative differences",
+          "setup": "",
+          "expr": "getMaximumRewardPoints(2, [1, 1, 1], [10, 20, 30])",
+          "expect": "32"
+        },
+        {
+          "name": "Largest reward_1 is not best",
+          "setup": "",
+          "expr": "getMaximumRewardPoints(1, [5, 10, 15], [1, 9, 14])",
+          "expect": "28"
+        }
+      ],
+      "hiddenTests": [
+        {
+          "name": "Hidden: another greedy trap",
+          "hidden": true,
+          "setup": "",
+          "expr": "getMaximumRewardPoints(1, [100, 40, 30], [90, 1, 1])",
+          "expect": "131"
+        },
+        {
+          "name": "Hidden: values at 10^9",
+          "hidden": true,
+          "setup": "",
+          "expr": "getMaximumRewardPoints(2, [10**9, 10**9, 10**9], [1, 10**9, 2])",
+          "expect": "3000000000"
+        },
+        {
+          "name": "Hidden: n=3000",
+          "hidden": true,
+          "setup": "",
+          "expr": "getMaximumRewardPoints(1000, [(i * 17 + 3) % 1000000007 + 1 for i in range(3000)], [(i * 13 + 9) % 1000000007 + 1 for i in range(3000)])",
+          "expect": "68502500"
+        }
+      ],
+      "playground": [
+        "k = 3",
+        "reward_1 = [5, 4, 3, 2, 1]",
+        "reward_2 = [1, 2, 3, 4, 5]",
+        "getMaximumRewardPoints(k, reward_1, reward_2)"
+      ],
+      "approach": [
+        "Give every task to intern 2 first. That total is `sum(reward_2)`, and it is the whole answer when `k` is 0.",
+        "Moving task `i` over to intern 1 changes the total by `reward_1[i] - reward_2[i]`. You have to move exactly `k` tasks, so you add exactly `k` of those differences.",
+        "Sort the differences from high to low and add the first `k`. A negative difference is still legal: when every difference is negative, take the `k` that are closest to zero. `k` is exact, not a maximum.",
+        "Picking the `k` largest `reward_1` values skips the comparison with `reward_2` on the same task. A large `reward_1` can be a small gain, or a loss, if `reward_2` is larger.",
+        "Sorting is `O(n log n)`, which fits `n` up to `10^5`. The sums are ordinary Python integers, so a total past 2 billion is fine."
+      ],
+      "walkthrough": [
+        "`base = sum(reward_2)`: the score if intern 2 does every task.",
+        "`a - b for a, b in zip(reward_1, reward_2)`: one difference per task, in task order. `zip` stops at the shorter list, and the two lists have the same length.",
+        "`sorted(..., reverse=True)`: best gains first. Equal differences can sit in either order, because they add the same amount.",
+        "`diffs[:k]`: exactly `k` differences. When `k` is 0 the slice is empty and the answer stays `base`. When `k` is `n` the slice is the whole list.",
+        "`base + sum(diffs[:k])`: intern 2's total, plus the gain from the `k` tasks moved to intern 1. That is the same as summing `reward_1` on those tasks and `reward_2` on the rest."
+      ],
+      "mistakes": [
+        "Taking the `k` largest `reward_1` values. On `[5, 10, 15]` and `[1, 9, 14]` with `k = 1`, the largest `reward_1` scores 25. The best difference is `5 - 1`, and the total is 28.",
+        "Dropping negative differences. Intern 1 must take exactly `k` tasks even when every move lowers the total. Take the least negative ones.",
+        "Returning only the sum of the differences and forgetting to add `sum(reward_2)`.",
+        "Rescanning the whole list to pick the next best task, `k` times. That is `O(nk)`, which is too slow when `n` is `10^5` and `k` is large.",
+        "Worrying about 32-bit overflow. In Python the int grows on its own. The hidden tests use values up to `10^9` so the total is a big integer, not a float."
+      ]
+    }
 ]
 );

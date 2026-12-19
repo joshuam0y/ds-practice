@@ -11,6 +11,9 @@ statistics, Python and applied math. It runs entirely in the browser.
 - **Skill tests:** timed tests on one subject, like HackerRank's skill tests: SQL (2 queries + 6 multiple choice, 45 min),
   Python (45 min), Statistics and Applied Math (10 questions, 25 min), Problem Solving (2 coding, 45 min), pandas
   (2 coding, 30 min) and Machine Learning (10 questions, 20 min).
+- **SWE Intern OA drill:** a card on the start page opens Counting Triplets and Maximum Reward Points (timed 60 minutes,
+  or untimed). Run samples, run the hidden tests, try your own input, and open hints or the reference solution. Both
+  problems are also in the Problem Solving bank.
 - **Role assessments:** timed tests shaped like each role's screen: Data Scientist, Data Analyst (SQL heavy, A/B
   testing, pandas), Data Engineer (SQL, data modeling and pipelines, Python, 90 min) and Data Scientist with an ML focus.
 - **Difficulty:** every question is Easy, Medium or Hard. Pick a level for role assessments, skill tests, drills and

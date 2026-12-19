@@ -24,6 +24,7 @@ import math
 import os
 import sys
 import tempfile
+import time
 
 
 def _short(e):
@@ -124,40 +125,75 @@ def run_tests(code, tests_json):
         return json.dumps(report)
 
     for t in tests:
+        started = time.perf_counter()
         if "stdin" in t:
-            report["tests"].append(_run_program_test(code, t))
-            continue
-        result = {"name": t["name"], "pass": False, "message": ""}
-        during = io.StringIO()
-        try:
-            env = _load(code, io.StringIO())
-            with contextlib.redirect_stdout(during):
-                if t.get("setup"):
-                    exec(t["setup"], env)
-                if "raises" in t:
-                    try:
-                        exec(t["expr"], env)
-                    except BaseException as e:
-                        names = [c.__name__ for c in type(e).__mro__]
-                        if t["raises"] in names:
+            result = _run_program_test(code, t)
+        else:
+            result = {"name": t["name"], "pass": False, "message": ""}
+            during = io.StringIO()
+            try:
+                env = _load(code, io.StringIO())
+                with contextlib.redirect_stdout(during):
+                    if t.get("setup"):
+                        exec(t["setup"], env)
+                    if "raises" in t:
+                        try:
+                            exec(t["expr"], env)
+                        except BaseException as e:
+                            names = [c.__name__ for c in type(e).__mro__]
+                            if t["raises"] in names:
+                                result["pass"] = True
+                            else:
+                                result["message"] = f"Expected {t['raises']}, but got {_short(e)}"
+                        else:
+                            result["message"] = f"Expected {t['raises']} to be raised, but nothing was raised."
+                    else:
+                        got = eval(t["expr"], env)
+                        want = eval(t["expect"], env)
+                        result["expected"] = repr(want)
+                        result["actual"] = repr(got)
+                        if _same(got, want):
                             result["pass"] = True
                         else:
-                            result["message"] = f"Expected {t['raises']}, but got {_short(e)}"
-                    else:
-                        result["message"] = f"Expected {t['raises']} to be raised, but nothing was raised."
-                else:
-                    got = eval(t["expr"], env)
-                    want = eval(t["expect"], env)
-                    if _same(got, want):
-                        result["pass"] = True
-                    else:
-                        result["message"] = f"Expected {want!r}, got {got!r}"
-        except BaseException as e:
-            result["message"] = _short(e)
-        if during.getvalue():
-            printed.write(f"--- printed during '{t['name']}' ---\n{during.getvalue()}")
+                            result["message"] = f"Expected {want!r}, got {got!r}"
+            except BaseException as e:
+                result["message"] = _short(e)
+            if during.getvalue():
+                printed.write(f"--- printed during '{t['name']}' ---\n{during.getvalue()}")
+        result["seconds"] = round(time.perf_counter() - started, 3)
+        if t.get("hidden"):
+            result["hidden"] = True
         report["tests"].append(result)
 
+    report["stdout"] = printed.getvalue()
+    return json.dumps(report)
+
+
+def run_custom(code, snippet):
+    # Run the submission, then the user's scratch snippet in that same namespace.
+    # If the last non-empty line is an expression, its repr is returned as value.
+    printed = io.StringIO()
+    report = {"error": None, "stdout": "", "value": None}
+    try:
+        env = _load(code, printed)
+        lines = (snippet or "").splitlines()
+        while lines and not lines[-1].strip():
+            lines.pop()
+        head = "\n".join(lines[:-1])
+        tail = lines[-1] if lines else ""
+        with contextlib.redirect_stdout(printed):
+            if head.strip():
+                exec(compile(head, "custom.py", "exec"), env)
+            if tail.strip():
+                try:
+                    value = eval(compile(tail, "custom.py", "eval"), env)
+                except SyntaxError:
+                    exec(compile(tail, "custom.py", "exec"), env)
+                else:
+                    if value is not None:
+                        report["value"] = repr(value)
+    except BaseException as e:
+        report["error"] = _short(e)
     report["stdout"] = printed.getvalue()
     return json.dumps(report)
 `
@@ -353,16 +389,23 @@ const Runner = (() => {
     let harnessLoaded = false
     const loadedPackages = new Set()
     onmessage = async (event) => {
-      const { id, harness, code, tests, packages } = event.data
+      const { id, kind, harness, code, tests, snippet, packages } = event.data
       try {
         const py = await ready
         // pandas, numpy and friends download once, the first time a question needs them
         const missing = (packages || []).filter((p) => !loadedPackages.has(p))
         if (missing.length) { await py.loadPackage(missing); missing.forEach((p) => loadedPackages.add(p)) }
         if (!harnessLoaded) { py.runPython(harness); harnessLoaded = true }
-        const runTests = py.globals.get('run_tests')
-        const out = runTests(code, JSON.stringify(tests))
-        runTests.destroy()
+        let out
+        if (kind === 'custom') {
+          const runCustom = py.globals.get('run_custom')
+          out = runCustom(code, snippet || '')
+          runCustom.destroy()
+        } else {
+          const runTests = py.globals.get('run_tests')
+          out = runTests(code, JSON.stringify(tests))
+          runTests.destroy()
+        }
         postMessage({ type: 'result', id, result: JSON.parse(out) })
       } catch (e) {
         postMessage({ type: 'result', id, error: String(e) })
@@ -402,25 +445,34 @@ const Runner = (() => {
     return workerReady
   }
 
-  async function runPython(question, code) {
-    warmPython()
-    await workerReady
+  // options.tests overrides the question's sample tests (used for hidden cases).
+  // options.timeLimit is the whole-run cap in milliseconds.
+  async function callWorker(question, payload, timeLimit) {
+    await warmPython()
+    const limit = timeLimit || (question.packages?.length ? Math.max(PY_TIME_LIMIT_MS, 90000) : PY_TIME_LIMIT_MS)
     const id = nextId++
     return new Promise((resolve, reject) => {
-      const limit = question.packages?.length ? Math.max(PY_TIME_LIMIT_MS, 90000) : PY_TIME_LIMIT_MS
       const timer = setTimeout(() => {
-        // A loop that never ends: stop this worker and start a fresh one for next time
+        // A loop that never ends, or a solution that is far too slow: stop this worker and start fresh next time
         pending.delete(id)
-        worker.terminate()
+        if (worker) worker.terminate()
         worker = null
-        reject(new Error(`Your code ran for more than ${limit / 1000} seconds and was stopped. Look for a loop that never ends.`))
+        reject(new Error(`Your code ran for more than ${limit / 1000} seconds and was stopped. Look for a loop that never ends, or for nested loops that do too much work on a large input.`))
       }, limit)
       pending.set(id, { resolve, reject, timer })
-      worker.postMessage({ id, harness: PY_HARNESS, code, tests: question.tests, packages: question.packages || [] })
+      worker.postMessage({ id, harness: PY_HARNESS, packages: question.packages || [], ...payload })
     })
+  }
+
+  function runPython(question, code, options) {
+    return callWorker(question, { kind: 'tests', code, tests: options?.tests || question.tests }, options?.timeLimit)
+  }
+
+  function runCustom(question, code, snippet, timeLimit) {
+    return callWorker(question, { kind: 'custom', code, snippet }, timeLimit)
   }
 
   const pythonState = () => (!worker ? 'idle' : 'started')
 
-  return { loadSql, runSql, expectedSql, warmPython, runPython, pythonState, compare, dateFormat }
+  return { loadSql, runSql, expectedSql, warmPython, runPython, runCustom, pythonState, compare, dateFormat }
 })()

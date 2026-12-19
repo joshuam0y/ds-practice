@@ -5,7 +5,9 @@
    solution, and prints the output so it can be compared with the prompt.
 2. Python coding questions: runs the reference solution against its sample tests (all must pass),
    then the starter stub (every test should fail). It uses the same test harness the browser uses,
-   read straight out of runner.js.
+   read straight out of runner.js. Questions with hiddenTests are checked the same way, and the
+   reference solution has to finish those quickly. Counting Triplets and Maximum Reward Points are
+   also recomputed by a separate oracle (brute force on the smaller cases).
 3. Multiple choice: 4 distinct options, a valid answer index, an explanation per option, required
    fields, unique ids. Questions with a "check" block are recomputed independently, and exactly one
    option may match the recomputed answer.
@@ -23,6 +25,8 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
+from collections import Counter
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -311,6 +315,138 @@ def load_harness():
     return namespace["run_tests"]
 
 
+def triplets_residues(arr, d):
+    """Count i < j < k with (arr[i] + arr[j] + arr[k]) % d == 0 from remainder frequencies.
+    Independent of the reference solution, which walks pairs and looks left."""
+    cnt = Counter(x % d for x in arr)
+    keys = list(cnt)
+    rank = {r: i for i, r in enumerate(keys)}
+    ans = 0
+    for r, c in cnt.items():
+        if (3 * r) % d == 0:
+            ans += c * (c - 1) * (c - 2) // 6
+    for a, c in cnt.items():
+        if c < 2:
+            continue
+        b = (-2 * a) % d
+        if b != a:
+            ans += (c * (c - 1) // 2) * cnt[b]
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            c = (-(a + b)) % d
+            if c == a or c == b:
+                continue
+            rc = rank.get(c)
+            if rc is None or rc <= rank[b]:
+                continue
+            ans += cnt[a] * cnt[b] * cnt[c]
+    return ans
+
+
+def triplets_brute(arr, d):
+    n = len(arr)
+    ans = 0
+    for i in range(n):
+        ai = arr[i]
+        for j in range(i + 1, n):
+            s = ai + arr[j]
+            for k in range(j + 1, n):
+                if (s + arr[k]) % d == 0:
+                    ans += 1
+    return ans
+
+
+def oracle_triplet_count(arr, d):
+    fast = triplets_residues(arr, d)
+    if len(arr) <= 520:
+        brute = triplets_brute(arr, d)
+        if brute != fast:
+            raise AssertionError(f"triplet oracles disagree: brute {brute}, residues {fast}")
+    return fast
+
+
+def oracle_max_reward(k, reward_1, reward_2):
+    base = sum(reward_2)
+    diffs = sorted((a - b for a, b in zip(reward_1, reward_2)), reverse=True)
+    by_diff = base + sum(diffs[:k])
+    order = sorted(range(len(reward_1)), key=lambda i: (reward_1[i] - reward_2[i], -i), reverse=True)
+    chosen = set(order[:k])
+    by_index = sum(reward_1[i] if i in chosen else reward_2[i] for i in range(len(reward_1)))
+    if by_diff != by_index:
+        raise AssertionError(f"reward oracles disagree: {by_diff} vs {by_index}")
+    n = len(reward_1)
+    if n <= 18:
+        best = None
+        for mask in range(1 << n):
+            if bin(mask).count("1") != k:
+                continue
+            total = sum(reward_1[i] if (mask >> i) & 1 else reward_2[i] for i in range(n))
+            if best is None or total > best:
+                best = total
+        if best != by_diff:
+            raise AssertionError(f"reward brute {best} != greedy {by_diff}")
+    return by_diff
+
+
+def check_oracle(q, tests):
+    """Recompute each test with an independent oracle when this question has one."""
+    src = text(q.get("solution", ""))
+    if "def getTripletCount(" in src:
+        fn_name, fn = "getTripletCount", oracle_triplet_count
+    elif "def getMaximumRewardPoints(" in src:
+        fn_name, fn = "getMaximumRewardPoints", oracle_max_reward
+    else:
+        return
+    env = {"__builtins__": __builtins__, fn_name: fn}
+    for t in tests:
+        if "expr" not in t or "expect" not in t:
+            continue
+        try:
+            got = eval(t["expr"], env)
+            want = eval(t["expect"], env)
+        except Exception as e:
+            problem(q["id"], f"oracle failed on '{t.get('name')}': {e}")
+            continue
+        if got != want:
+            problem(q["id"], f"oracle got {got} for '{t.get('name')}', file says {want}")
+        else:
+            print(f"  oracle OK  {t['name']} -> {got}")
+
+
+def check_hidden(q, run_tests, where):
+    hidden = q.get("hiddenTests") or []
+    if not hidden:
+        return
+    if not isinstance(hidden, list):
+        problem(where, "hiddenTests must be a list")
+        return
+    names = [t.get("name") for t in q.get("tests", [])]
+    for t in hidden:
+        if not isinstance(t, dict) or not {"name", "expr", "expect"} <= set(t):
+            problem(where, f"hidden test {t.get('name')!r} needs name, expr, and expect")
+            continue
+        if t["name"] in names:
+            problem(where, f"hidden test name {t['name']!r} collides with a sample test")
+        names.append(t["name"])
+    started = time.perf_counter()
+    ref = json.loads(run_tests(text(q["solution"]), json.dumps(hidden)))
+    elapsed = time.perf_counter() - started
+    print(f"  hidden reference finished in {elapsed:.3f}s")
+    if elapsed > 1.0:
+        problem(where, f"reference solution took {elapsed:.2f}s on hidden tests (an efficient solution should finish in well under a second)")
+    if ref["error"]:
+        problem(where, f"reference solution raised {ref['error']} on hidden tests")
+    for t in ref["tests"]:
+        print(f"  hidden {'PASS' if t['pass'] else 'FAIL'}  {t['name']}{'' if t['pass'] else '  -> ' + t['message']}")
+        if not t["pass"]:
+            problem(where, f"reference solution fails hidden test '{t['name']}': {t['message']}")
+    stub = json.loads(run_tests(text(q["starter"]), json.dumps(hidden)))
+    passing = [t["name"] for t in stub["tests"] if t["pass"]]
+    if passing:
+        problem(where, f"starter stub already passes hidden tests: {', '.join(passing)}")
+    check_oracle(q, list(q.get("tests", [])) + hidden)
+
+
 def check_python(q, run_tests):
     where = q["id"]
     tests = q["tests"]
@@ -332,6 +468,7 @@ def check_python(q, run_tests):
     print(f"  starter stub passes {len(passing)} of {len(tests)} tests (should be 0)")
     if passing:
         problem(where, f"starter stub already passes: {', '.join(passing)}")
+    check_hidden(q, run_tests, where)
 
 
 SAFE = {"math": math, "Fraction": Fraction, "comb": math.comb, "perm": math.perm, "factorial": math.factorial,
