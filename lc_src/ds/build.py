@@ -212,6 +212,54 @@ def check_sql_lab():
     return n
 n_sql = check_sql_lab()
 
+# "Write down" prompts at the end of each section: what to put in your notes, as the lesson goes along
+NOTES = {
+ 'ds_stats': ["Mean vs median: which one an outlier moves, plus the 2, 4, 4, 4, 5, 5, 7, 9 example (mean 5, SD 2). What adding or multiplying does to the SD.",
+   "The bias you'd most likely miss (survivorship, selection, non-response) and a one-line example of it.",
+   "The p-value definition in your own words, starting with \"If the null were true...\". Then what it is NOT.",
+   "A 2 x 2 table: Type I = false alarm (alpha), Type II = miss (beta). Three ways to raise power.",
+   "Correlation is unitless, from -1 to 1, and only measures straight-line relationships. One example where correlation isn't causation."],
+ 'ds_prob': ["The complement trick (P(at least one) = 1 - P(none)) and the independence check P(A and B) = P(A) P(B).",
+   "Your Bayes setup with 1,000 people, using the numbers from the Your turn you did. Why a low base rate makes a positive flag weak.",
+   "When order matters (permutation) vs not (combination), with one example of each.",
+   "E[X] = sum of value x probability, plus the promo example ($6.50).",
+   "68 / 95 / 99.7, and the Poisson P(0) = e^-rate. When to reach for each."],
+ 'ds_ab': ["The design framework as short bullets you could say out loud: goal, primary metric and guardrails, unit of randomization, sample size and duration, then the decision rule.",
+   "Statistical vs practical significance, in one line each.",
+   "Each pitfall as a one-line \"symptom -> fix\": peeking, many metrics, novelty effect, sample ratio mismatch, interference.",
+   "Sample size grows like 1 / effect^2: halve the effect, 4x the users. Write the lab result you got."],
+ 'sql': ["The 4 tables and their keys, from memory. Who has no account, and who has no loan?",
+   "AND runs before OR, NULL comparisons are never true, and why the ORDER BY tie-break matters. Any playground task you missed, and the fix.",
+   "LEFT vs INNER in one line, the anti-join pattern, and the 3 traps (WHERE after LEFT JOIN, NOT IN with NULL, join then SUM).",
+   "WHERE vs HAVING, COUNT(*) vs COUNT(col), the SUM(CASE WHEN ...) trick, and the 1.0 fix for integer division.",
+   "When you'd use a CTE, and the correlated subquery example (loans above their branch's average).",
+   "ROW_NUMBER vs RANK vs DENSE_RANK on 800, 800, 200. The top N per group template from memory.",
+   "How to bucket by month in MySQL (DATE_FORMAT) and why >= / < beats BETWEEN for dates.",
+   "The signal -> pattern table, from memory. Write down the ones you couldn't recall.",
+   "The 6-step attack, short enough to say before every SQL problem."],
+ 'pandas': ["The 3 patterns (groupby + agg + sort, top N per group, anti-join), written from memory.",
+   "fillna vs dropna: when each one is right. Why you check the row count after merge.",
+   "The SQL clause -> pandas translation for one query you know well.",
+   "agg vs transform vs filter: the shape each one returns and its SQL twin.",
+   "Every playground task you missed and what fixed it (count vs size, sort tie-breaks, reset_index)."],
+ 'ds_numpy': ["axis=0 = down the rows (one value per column). Draw the 3 x 4 example.",
+   "The broadcasting rule (compare shapes from the right; each pair equal or 1) and the [:, None] / keepdims fix.",
+   "Masks with & and |, plus parentheses. np.where(cond, a, b)."],
+ 'ds_ml': ["The 6-step workflow as a list you could say in an interview.",
+   "Overfit vs underfit: the train and test error pattern for each and 2 fixes each. The lab numbers you saw at d = 12.",
+   "One line per model: how it works, when you'd pick it, one weakness.",
+   "Precision and recall formulas with the TP 40 / FP 10 / FN 60 example. When each one matters more.",
+   "Leakage: one example in your own words and the rule (only use data available at prediction time)."],
+ 'ds_de': ["Star schema: fact vs dimension table, with the card transactions example. OLTP vs OLAP in one line.",
+   "Index vs partition vs columnar storage: what each speeds up.",
+   "Idempotent in one sentence, and the fix (overwrite the partition or MERGE). What the lab showed when you appended twice."],
+}
+for k, notes_list in NOTES.items():
+    secs = L[k]['lesson']['sections']
+    assert len(secs) == len(notes_list), (k, len(secs), len(notes_list))
+    for sec, n in zip(secs, notes_list):
+        sec['note'] = n
+
 ORDER = ['ds_stats', 'ds_prob', 'ds_ab', 'sql', 'pandas', 'ds_numpy', 'ds_ml', 'ds_de']
 out = [dict(key=k, **L[k]) for k in ORDER]
 txt = json.dumps(out, ensure_ascii=False)

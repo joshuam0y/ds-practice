@@ -157,6 +157,35 @@
     return `<div class="plist">${ids.map((id) => PROBLEM[id]).filter(Boolean).map((p) => `<a class="prow" href="#/p/${p.id}">${statusIcon(p.id)}<span class="pnum">${p.num}.</span><span class="ptitle">${esc(p.title)}${p.concept ? ` <span class="badge soft">${esc(p.concept)}</span>` : ''}</span>${diffTag(p.difficulty)}</a>`).join('')}</div>`
   }
 
+  // Note-taking: a fill-in template per lesson, added to that day's Notes box on the week page
+  const todayKey = () => { const d = new Date(); return `lc.notes.${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  function noteTemplate(t) {
+    const L = t.lesson || {}, d = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    if (t.group === 'Data Science') {
+      const secs = (L.sections || []).filter((x) => !/^0\.|Playground|How to attack/i.test(x.heading)).map((x) => `- ${x.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, '')}: `)
+      return [`## ${t.name} (${d})`, 'One line per section, in my own words:', ...secs, 'Rule or formula to memorize:', 'Your turn I got wrong, and why:', 'How I would explain it in an interview (2 sentences):', 'Practice set score: ___ / ___. Misses to review:'].join('\n')
+    }
+    return [`## ${t.name} (${d})`, 'Signal (words in a problem that point to this pattern):', 'Core idea in one sentence:', 'Template from memory (write it without looking, then compare and fix):', '', 'Time: ___  Space: ___', 'Trap to watch for:', 'Problems (name / alone, hint or walkthrough / key insight in one line):', '- ', '- '].join('\n')
+  }
+  function addNoteTemplate(t) {
+    const key = todayKey(), cur = LC.load(key, ''), tpl = noteTemplate(t)
+    if (cur.includes(tpl.split('\n')[0])) return 'Already in today\'s Notes.'
+    LC.save(key, (cur.trim() ? cur.replace(/\s+$/, '') + '\n\n' : '') + tpl + '\n')
+    return 'Added to today\'s Notes on the This week page.'
+  }
+  function notesGuide(t) {
+    const closed = LC.load('lc.notesguide.closed', false)
+    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">a template for today's Notes; each section also ends with a <b>Write down</b> prompt</span></summary>
+      <ul class="small">
+        <li><b>Your own words only.</b> If you copy a sentence from the lesson, you haven't learned it yet.</li>
+        <li><b>Mistakes beat facts.</b> A Your turn answer you got wrong, and why, is the most useful line you can write.</li>
+        <li><b>Short.</b> About half a page per lesson. You reread it on Sundays and the night before an interview.</li>
+        ${t.group === 'Data Science' ? '<li><b>Write the rule, then one example with numbers</b> (e.g. "SD of 2, 4, 4, 4, 5, 5, 7, 9 is 2").</li>' : '<li><b>The template is the test.</b> Write it from memory at the end; whatever you couldn\'t write, reread.</li>'}
+      </ul>
+      <pre class="notes-tpl">${esc(noteTemplate(t))}</pre>
+      <div class="sq-row"><button class="btn btn-sm btn-primary" id="notes-add">Add to today's Notes</button><a class="btn btn-sm" href="#/week">Open today's Notes</a><span class="muted small" id="notes-msg"></span></div></details>`
+  }
+
   function pageLesson(key) {
     const t = TOPIC[key]
     if (!t) return pageNotFound()
@@ -165,7 +194,21 @@
     const visuals = L.visuals || []
     const usedVisual = new Set()
     const vis = (i) => { if (i === null || i === undefined || !visuals[i]) return ''; usedVisual.add(i); return `<div class="visual" data-visual="${i}"></div>` }
-    const sec = (id, title, html) => (html ? `<section class="lesson-sec" id="sec-${id}"><h2>${esc(title)}</h2>${html}</section>` : '')
+    const notePrompt = (text) => (text ? `<div class="note-prompt"><span class="note-tag">Write down</span>${inline(text)}</div>` : '')
+    const DS = t.group === 'Data Science'
+    const GENERIC = {
+      signals: DS ? 'The 2 signals you are most likely to forget.' : 'The 2 or 3 signals, in your own words. These are how you will recognize the pattern in a new problem.',
+      idea: 'The core idea in one sentence, no code.',
+      template: 'Close the lesson and write this template from memory. Then compare, and circle what you got wrong.',
+      example: 'The one step that made this example work, in a sentence.',
+      yourturn: 'Every Your turn you missed: the right answer and why you missed it.',
+      visuals: 'For one input, what the data structure holds after each step.',
+      complexity: 'Time and space, each with a one-line reason.',
+      interview: 'Your 2-sentence explanation, the way you would say it out loud.',
+      mistakes: 'The one mistake you are most likely to make.',
+      quiz: 'Any question you missed, and the fact that would have got it right.',
+    }
+    const sec = (id, title, html, note) => (html ? `<section class="lesson-sec" id="sec-${id}"><h2>${esc(title)}</h2>${html}${notePrompt(note ?? GENERIC[id])}</section>` : '')
     const parts = []
     if (L.signals?.length) parts.push(['signals', 'When to use it', `<p class="muted">Signals in a problem statement that point to this pattern:</p><ul class="signals">${L.signals.map((s) => `<li>${inline(s)}</li>`).join('')}</ul>`])
     if (L.idea) parts.push(['idea', 'The core idea', md(L.idea)])
@@ -173,7 +216,7 @@
       <p class="muted small">Work it out on paper or in your head first, then check.</p><button class="btn btn-sm" data-reveal="${si}-${k}">Show answer</button><div class="tryit-a" id="ans-${si}-${k}" hidden>${md(x.a)}</div></div>`).join('')
     for (const [i, s] of (L.sections || []).entries()) parts.push([`s${i}`, s.heading, md(s.body)
       + (s.diagram ? `<figure class="diagram">${s.diagram.svg}<figcaption>${inline(s.diagram.caption)}</figcaption></figure>` : '')
-      + vis(s.visual) + (s.lab ? `<div class="lab" data-lab="${esc(s.lab)}"></div>` : '') + tryHtml(s.tryit, i)])
+      + vis(s.visual) + (s.lab ? `<div class="lab" data-lab="${esc(s.lab)}"></div>` : '') + tryHtml(s.tryit, i), s.note || (DS ? '' : 'The rule from this section in one sentence, plus a tiny example.')])
     if (L.template) parts.push(['template', 'Python 3 template', LC.codeBlock(L.template, 'python', { numbers: true })])
     if (L.example) parts.push(['example', `Worked example: ${L.example.title || ''}`, md(L.example.problem) + md(L.example.walkthrough) + vis(L.example.visual)])
     const drills = (window.LC_DRILLS || {})[key]
@@ -199,7 +242,8 @@
       <article class="lesson">
         <div class="eyebrow">${esc(t.group)} lesson</div><h1>${esc(L.title || t.name)}</h1>
         <p class="lead">${inline(L.summary)}</p>
-        ${parts.map(([id, title, html]) => sec(id, title, html)).join('')}
+        ${notesGuide(t)}
+        ${parts.map(([id, title, html, note]) => sec(id, title, html, note)).join('')}
         <div class="lesson-foot">
           <button class="btn ${pr.lesson ? '' : 'btn-primary'}" id="lesson-done">${pr.lesson ? '&#10003; Lesson done (click to undo)' : 'Mark lesson as done'}</button>
           ${L.practice?.length ? `<a class="btn" href="${esc(L.practice[0].href)}">Start practicing</a>` : t.order.length ? `<a class="btn" href="${nextProblem([t.key], { guided: true })}">Start practicing</a>` : ''}
@@ -212,6 +256,9 @@
     app.querySelectorAll('[data-lab]').forEach((el) => LC.mountLab && LC.mountLab(el, el.dataset.lab))
     app.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => {
       const box = document.getElementById(`ans-${b.dataset.reveal}`); box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show answer' : 'Hide answer' }))
+    const ng = app.querySelector('.notes-guide')
+    ng.addEventListener('toggle', () => LC.save('lc.notesguide.closed', !ng.open))
+    app.querySelector('#notes-add').addEventListener('click', () => { app.querySelector('#notes-msg').textContent = addNoteTemplate(t) })
     if (L.quiz) wireQuiz(app, L.quiz)
     app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
     app.querySelector('#lesson-done').addEventListener('click', () => {
@@ -1049,12 +1096,21 @@
             <a class="btn btn-sm btn-primary" href="${esc(t.href)}" ${t.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Go${t.href.startsWith('http') ? ' &#8599;' : ''}</a></label>
             <div class="wk-how">${inline(t.how)}</div></div>` }).join('')}
         ${list.length ? `<div class="wk-notes"><label for="wk-notes"><b>Notes</b> <span class="muted small">for ${esc(sd.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}, saved automatically</span></label>
+          <div class="sq-row"><button class="btn btn-sm" id="wk-tpl">Add note templates for ${isToday ? 'today\'s' : 'this day\'s'} lessons</button><span class="muted small">Each lesson also has a "What to write down" box at the top.</span></div>
           <textarea id="wk-notes" rows="5" placeholder="Key ideas in your own words, the signal for each pattern, and every mistake you made.">${esc(load(noteKey, ''))}</textarea></div>` : ''}
       </div>
       </section>`)
     app.querySelectorAll('.wk-task input').forEach((b) => b.addEventListener('change', () => { st[b.dataset.id] = b.checked; save(skey, st); route() }))
     const notes = app.querySelector('#wk-notes')
     if (notes) notes.addEventListener('input', () => save(noteKey, notes.value))
+    const tplBtn = app.querySelector('#wk-tpl')
+    if (tplBtn) tplBtn.addEventListener('click', () => {
+      const keys = [...new Set(list.map((x) => (x.href.match(/#\/learn\/(\w+)/) || x.href.match(/topic=(\w+)/) || [])[1]).filter((k) => k && TOPIC[k]))]
+      let text = notes.value.replace(/\s+$/, '')
+      for (const k of keys) { const tpl = noteTemplate(TOPIC[k]); if (!text.includes(tpl.split('\n')[0])) text += (text ? '\n\n' : '') + tpl }
+      notes.value = text + '\n'; save(noteKey, notes.value); notes.focus()
+      tplBtn.textContent = keys.length ? 'Templates added' : 'No lessons on this day'
+    })
   }
 
   // ---------- Router ----------
