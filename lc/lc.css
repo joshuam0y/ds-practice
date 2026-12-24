@@ -269,8 +269,10 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 /* Narrow screens: stack everything */
 @media (max-width: 960px) {
   .lesson-layout { grid-template-columns: 1fr; }
-  .toc { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; }
-  .toc a:not(.muted) { border-left: 0; }
+  .toc { position: static; max-height: none; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 6px; align-items: center; -webkit-overflow-scrolling: touch; }
+  .toc-title { display: none; }
+  .toc a { white-space: nowrap; flex: none; }
+  .toc a:not(.muted) { border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; }
   .vz-body { grid-template-columns: 1fr; }
   .vz-code { border-right: 0; border-bottom: 1px solid var(--border); max-height: 260px; }
   main.full { height: auto; }
@@ -316,3 +318,57 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .wk-tag.code { color: #2563eb; } .wk-tag.data { color: #9333ea; } .wk-tag.sql { color: #0d9488; } .wk-tag.mock { color: #c2410c; }
 .btn-sm { padding: 4px 10px; font-size: 12.5px; }
 @media (max-width: 600px) { .wk-task { grid-template-columns: 22px 1fr auto; } .wk-tag, .wk-task > .muted { display: none; } .wk-day span { font-size: 15px; } }
+
+/* Data science lessons: Your turn boxes, labs, diagrams, practice links */
+.tryit { border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 14px 0; background: var(--panel2); }
+.tryit-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; background: var(--accent); color: #1a1a1a; border-radius: 4px; padding: 1px 6px; margin-right: 8px; }
+.tryit-q p:first-child { display: inline; }
+.tryit-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.lab { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 16px 0; background: var(--panel); box-shadow: var(--shadow); }
+.lab-title { font-weight: 700; margin-bottom: 4px; }
+.lab-title::before { content: 'Experiment'; font-size: 11px; font-weight: 700; text-transform: uppercase; background: var(--link); color: #fff; border-radius: 4px; padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
+.lab-sl { display: grid; gap: 2px; margin: 8px 0; font-size: 14px; }
+.lab-sl input { width: 100%; accent-color: var(--accent); }
+.lab-out { margin-top: 10px; }
+.lab-stats { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 8px 0; }
+.lab-hist { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 8px 0 18px; }
+.lab-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.lab-bar i { display: block; background: var(--muted); opacity: .55; border-radius: 2px 2px 0 0; }
+.lab-bar.hot i { background: var(--accent); opacity: 1; }
+.lab-bar small { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); }
+.lab-tab { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.lab-tab th, .lab-tab td { border: 1px solid var(--border); padding: 4px 12px; text-align: center; }
+.lab-canvas { width: 100%; max-width: 560px; height: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--panel2); }
+.diagram { margin: 16px 0; text-align: center; }
+.diagram figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.dg { width: 100%; max-width: 560px; height: auto; }
+.dg text { fill: var(--text); font: 13px var(--sans); }
+.dg text.sm { font-size: 11.5px; }
+.dg text.ok { fill: var(--green); } .dg text.badt { fill: var(--red); }
+.dg .node { fill: var(--panel2); stroke: var(--border); }
+.dg .box { fill: none; stroke: var(--accent); stroke-width: 2; }
+.dg .good { fill: rgba(22, 163, 74, .14); stroke: var(--green); }
+.dg .bad { fill: rgba(220, 38, 38, .12); stroke: var(--red); }
+.dg .b1 { fill: rgba(245, 158, 11, .45); } .dg .b2 { fill: rgba(245, 158, 11, .25); } .dg .b3 { fill: rgba(245, 158, 11, .12); }
+.dg .curve { fill: none; stroke: var(--link); stroke-width: 2.5; } .dg .curve2 { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.dg .axis, .dg .ln { stroke: var(--muted); stroke-width: 1.5; } .dg .thick { stroke-width: 3; } .dg .dash { stroke-dasharray: 4 4; }
+.dg .arrow { stroke: var(--muted); stroke-width: 1.5; } .dg .ahead { fill: var(--muted); } .dg .dot { fill: var(--red); }
+.practice-list { display: grid; gap: 10px; }
+.practice-item { display: grid; gap: 2px; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--panel2); text-decoration: none !important; color: var(--text); }
+.practice-item:hover { border-color: var(--accent); }
+.practice-item small { color: var(--muted); }
+/* Week page: steps under each block, notes, calendar */
+.wk-item { border-top: 1px solid var(--border); padding-bottom: 10px; }
+.wk-item:first-of-type { border-top: 0; }
+.wk-item .wk-task { border-top: 0; }
+.wk-how { margin: -4px 0 0 36px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.wk-item.on .wk-how { opacity: .6; }
+.wk-help summary { cursor: pointer; }
+.wk-help ol { margin: 10px 0 0; padding-left: 20px; }
+.wk-help { padding: 14px 18px; }
+.wk-notes { margin-top: 14px; display: grid; gap: 6px; }
+.wk-notes textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--panel2); color: var(--text); font: 14px/1.5 var(--sans); resize: vertical; }
+.wk-cal h3 { margin: 0 0 4px; }
+.wk-cal-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 10px; font-size: 14px; }
+.wk-cal-row input { margin-left: 6px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); }
+@media (max-width: 600px) { .wk-how { margin-left: 4px; } }

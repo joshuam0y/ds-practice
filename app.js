@@ -1538,6 +1538,17 @@ function boot() {
       return
     }
   }
+  // Deep links from the lessons and the weekly plan: assessment.html#drill=stats, #skill=ab, #role=role-ml, #missed
+  const link = location.hash.match(/^#(drill|skill|role|missed)(?:=([\w-]+))?$/)
+  if (link) {
+    window.history.replaceState(null, "", location.pathname + location.search)
+    const [, mode, key] = link
+    const valid = mode === 'missed' ? missedIds().length > 0 : mode === 'drill' ? !!SECTION[key] : !!SKILL[key]
+    if (valid && !(state.attempt && !state.attempt.submittedAt)) {
+      startAttempt(mode === 'role' ? 'role' : mode, mode === 'missed' ? null : key)
+      return
+    }
+  }
   render()
 }
 boot()

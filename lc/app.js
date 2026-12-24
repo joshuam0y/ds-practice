@@ -12,19 +12,19 @@
 
   const TOPICS = (window.LC_DATA || []).map((t) => ({ ...t }))
   const BANK = window.BANK || []
-  // The data science track reuses the SQL and pandas coding questions from the assessment bank
-  const DS_TRACKS = [
-    { key: 'sql', name: 'SQL', group: 'Data Science', section: 'sqlint', kind: 'sql' },
-    { key: 'pandas', name: 'pandas', group: 'Data Science', section: 'pandas', kind: 'pandas' },
-  ]
-  for (const tr of DS_TRACKS) {
-    const items = BANK.filter((q) => q.section === tr.section && (q.type === 'sql' || q.type === 'python'))
-    const order = DIFFS.flatMap((d) => items.filter((q) => q.difficulty === d)).concat(items.filter((q) => !DIFFS.includes(q.difficulty)))
-    TOPICS.push({
-      key: tr.key, name: tr.name, group: tr.group, lesson: null,
-      problems: order.map((q) => ({ id: `${tr.key}-${q.id}`, title: q.title, difficulty: DIFFS.includes(q.difficulty) ? q.difficulty : 'Medium',
-        tags: [q.topic].filter(Boolean), kind: tr.kind, q })),
-    })
+  // Data Science group: lessons from ds_lessons.js, in order. SQL and pandas also get coding problems
+  // from the assessment bank; the other lessons link to practice sets in the assessment app.
+  const DS_TRACKS = { sql: { section: 'sqlint', kind: 'sql' }, pandas: { section: 'pandas', kind: 'pandas' } }
+  for (const d of window.LC_DS_LESSONS || []) {
+    const tr = DS_TRACKS[d.key]
+    let problems = []
+    if (tr) {
+      const items = BANK.filter((q) => q.section === tr.section && (q.type === 'sql' || q.type === 'python'))
+      const order = DIFFS.flatMap((x) => items.filter((q) => q.difficulty === x)).concat(items.filter((q) => !DIFFS.includes(q.difficulty)))
+      problems = order.map((q) => ({ id: `${d.key}-${q.id}`, title: q.title, difficulty: DIFFS.includes(q.difficulty) ? q.difficulty : 'Medium',
+        tags: [q.topic].filter(Boolean), kind: tr.kind, q }))
+    }
+    TOPICS.push({ key: d.key, name: d.name, group: 'Data Science', lesson: d.lesson, problems })
   }
   const TOPIC = Object.fromEntries(TOPICS.map((t) => [t.key, t]))
   const PROBLEMS = []
@@ -93,11 +93,11 @@
   function shell(active, body, opts = {}) {
     const st = status()
     const solved = PROBLEMS.filter((p) => st[p.id] === 'solved').length
-    const nav = [['learn', '#/', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review'], ['mock', '#/mock', 'Timed mock'], ['week', '#/week', 'This week']]
+    const nav = [['week', '#/week', 'This week'], ['learn', '#/learn', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review'], ['mock', '#/mock', 'Timed mock']]
     app.innerHTML = `<header class="top">
       <a class="brand" href="#/"><span class="logo">{ }</span> DS Practice</a>
       <nav>${nav.map(([k, h, n]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${n}</a>`).join('')}
-        <a href="assessment.html" class="muted-link" title="The original timed HackerRank-style data science assessment">Assessment mode</a></nav>
+        <a href="assessment.html" title="Timed data science, analyst and engineer assessments">Assessments</a></nav>
       <div class="top-right"><span class="solved-pill" title="Problems solved">${solved} / ${PROBLEMS.length} solved</span>
         <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">${theme() === 'dark' ? '&#9788;' : '&#9790;'}</button></div>
     </header>
@@ -119,7 +119,7 @@
       const ts = TOPICS.filter((t) => t.group === g)
       if (!ts.length) return ''
       return `<section class="road-group"><h2>${esc(g)}</h2>
-        ${g === 'Data Science' ? '<p class="muted">SQL and pandas coding questions from the data science assessment bank. The full timed assessment is under <a href="assessment.html">Assessment mode</a>.</p>' : ''}
+        ${g === 'Data Science' ? '<p class="muted">For data scientist, analyst and engineer roles. Each lesson ends with a practice set; SQL and pandas also have coding problems here. Timed tests live in <a href="assessment.html">Assessments</a>.</p>' : g === 'Foundations' ? '<p class="muted">Start here if you are new to coding interviews.</p>' : g === 'Patterns' ? '<p class="muted">The coding interview (SWE / LeetCode) patterns, in the order to learn them.</p>' : ''}
         <div class="road">${ts.map((t, i) => {
           const p = topicProgress(t)
           const href = t.lesson ? `#/learn/${t.key}` : `#/problems?topic=${t.key}`
@@ -169,7 +169,11 @@
     const parts = []
     if (L.signals?.length) parts.push(['signals', 'When to use it', `<p class="muted">Signals in a problem statement that point to this pattern:</p><ul class="signals">${L.signals.map((s) => `<li>${inline(s)}</li>`).join('')}</ul>`])
     if (L.idea) parts.push(['idea', 'The core idea', md(L.idea)])
-    for (const [i, s] of (L.sections || []).entries()) parts.push([`s${i}`, s.heading, md(s.body) + vis(s.visual)])
+    const tryHtml = (items, si) => (items || []).map((x, k) => `<div class="tryit"><div class="tryit-q"><span class="tryit-tag">Your turn</span>${md(x.q)}</div>
+      <p class="muted small">Work it out on paper or in your head first, then check.</p><button class="btn btn-sm" data-reveal="${si}-${k}">Show answer</button><div class="tryit-a" id="ans-${si}-${k}" hidden>${md(x.a)}</div></div>`).join('')
+    for (const [i, s] of (L.sections || []).entries()) parts.push([`s${i}`, s.heading, md(s.body)
+      + (s.diagram ? `<figure class="diagram">${s.diagram.svg}<figcaption>${inline(s.diagram.caption)}</figcaption></figure>` : '')
+      + vis(s.visual) + (s.lab ? `<div class="lab" data-lab="${esc(s.lab)}"></div>` : '') + tryHtml(s.tryit, i)])
     if (L.template) parts.push(['template', 'Python 3 template', LC.codeBlock(L.template, 'python', { numbers: true })])
     if (L.example) parts.push(['example', `Worked example: ${L.example.title || ''}`, md(L.example.problem) + md(L.example.walkthrough) + vis(L.example.visual)])
     const rest = visuals.map((_, i) => i).filter((i) => !usedVisual.has(i))
@@ -181,13 +185,14 @@
     if (L.quiz?.length) parts.push(['quiz', 'Quick check', quizHtml(L.quiz, 'q')])
     const remaining = rest.filter((i) => !usedVisual.has(i))
     if (remaining.length) parts.splice(visSecIndex, 0, ['visuals', 'Step through it', remaining.map((i) => vis(i)).join('')])
+    if (L.practice?.length) parts.push(['practice-it', 'Practice it', `<p class="muted">Do these after the Quick check. Untimed first; the timed one once you score about 80%.</p><div class="practice-list">${L.practice.map((x, i) => `<a class="practice-item" href="${esc(x.href)}" ${x.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}><b>${i + 1}. ${esc(x.label)}</b><small>${esc(x.note || '')}</small></a>`).join('')}</div>`])
     if (t.order.length) parts.push(['practice', 'Practice problems (easiest first)', problemRows(t.order)])
     const pr = topicProgress(t)
     const idx = TOPICS.indexOf(t)
     const next = TOPICS.slice(idx + 1).find((x) => x.lesson)
     const prev = TOPICS.slice(0, idx).reverse().find((x) => x.lesson)
     shell('learn', `<div class="lesson-layout">
-      <nav class="toc"><a href="#/" class="muted">&larr; Roadmap</a><div class="toc-title">${esc(t.name)}</div>
+      <nav class="toc"><a href="#/learn" class="muted">&larr; All lessons</a><div class="toc-title">${esc(t.name)}</div>
         ${parts.map(([id, title]) => `<a href="javascript:void 0" data-sec="${id}">${esc(title)}</a>`).join('')}</nav>
       <article class="lesson">
         <div class="eyebrow">${esc(t.group)} lesson</div><h1>${esc(L.title || t.name)}</h1>
@@ -195,13 +200,16 @@
         ${parts.map(([id, title, html]) => sec(id, title, html)).join('')}
         <div class="lesson-foot">
           <button class="btn ${pr.lesson ? '' : 'btn-primary'}" id="lesson-done">${pr.lesson ? '&#10003; Lesson done (click to undo)' : 'Mark lesson as done'}</button>
-          ${t.order.length ? `<a class="btn" href="${nextProblem([t.key], { guided: true })}">Start practicing</a>` : ''}
+          ${L.practice?.length ? `<a class="btn" href="${esc(L.practice[0].href)}">Start practicing</a>` : t.order.length ? `<a class="btn" href="${nextProblem([t.key], { guided: true })}">Start practicing</a>` : ''}
           <span class="grow"></span>
           ${prev ? `<a href="#/learn/${prev.key}">&larr; ${esc(prev.name)}</a>` : ''}
           ${next ? `<a href="#/learn/${next.key}">${esc(next.name)} &rarr;</a>` : ''}
         </div>
       </article></div>`)
     app.querySelectorAll('[data-visual]').forEach((el) => LC.mountVisual(el, visuals[+el.dataset.visual]))
+    app.querySelectorAll('[data-lab]').forEach((el) => LC.mountLab && LC.mountLab(el, el.dataset.lab))
+    app.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => {
+      const box = document.getElementById(`ans-${b.dataset.reveal}`); box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show answer' : 'Hide answer' }))
     if (L.quiz) wireQuiz(app, L.quiz)
     app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
     app.querySelector('#lesson-done').addEventListener('click', () => {
@@ -922,7 +930,7 @@
   }
 
   function pageNotFound() {
-    shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to Learn</a></p></section>')
+    shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to This week</a></p></section>')
   }
 
   // ---------- This week (a light weekly checklist) ----------
@@ -930,17 +938,20 @@
   const WEEK_TOPICS = [['2026-12-21', 'arrays_hashing'], ['2026-12-28', 'two_pointers'], ['2027-01-04', 'sliding_window'], ['2027-01-11', 'stack'],
     ['2027-01-18', 'binary_search'], ['2027-01-25', 'linked_list'], ['2027-02-01', 'trees'], ['2027-02-08', 'heap'], ['2027-02-15', 'graphs'],
     ['2027-02-22', 'dp_1d'], ['2027-03-01', 'backtracking'], ['2027-03-08', 'intervals'], ['2027-03-15', 'greedy'], ['2027-03-22', 'dp_2d']]
-  const DATA_ROTATION = ['Statistics', 'Probability & Math', 'A/B Testing']
-  const ROLE_ROTATION = ['pandas / NumPy / ML (scientist)', 'Data engineering (engineer)', 'pandas (analyst)']
+  // Data topic rotates weekly (Statistics, Probability, A/B), and so does the role topic. Each points at its lesson
+  // and its practice sets, so every task has a real place to go.
+  const DATA_ROTATION = [
+    { name: 'Statistics', key: 'ds_stats', drill: 'stats' },
+    { name: 'Probability & Math', key: 'ds_prob', drill: 'math' },
+    { name: 'A/B Testing', key: 'ds_ab', drill: 'ab' }]
+  const ROLE_ROTATION = [
+    { name: 'Machine learning', who: 'data scientist', key: 'ds_ml', drill: 'ml', role: 'role-ml' },
+    { name: 'Data engineering', who: 'data engineer', key: 'ds_de', drill: 'de', role: 'role-de' },
+    { name: 'pandas', who: 'data analyst', key: 'pandas', drill: 'pandas', role: 'role-da' }]
   const SQL50 = 'https://leetcode.com/studyplan/top-sql-50/'
   const SCHOOL_START = '2027-01-13'
-  // First week starts on a Thursday, so it runs the start of the normal week instead
-  const SPECIAL = {
-    '2026-12-24': [['code', 90, 'Arrays & Hashing: read the lesson, then 2 easy problems', '#/learn/arrays_hashing'], ['data', 60, 'Statistics: practice set', 'assessment.html']],
-    '2026-12-25': [['code', 90, 'Arrays & Hashing: 2 problems (1 medium)', '#/problems?topic=arrays_hashing'], ['data', 60, 'Role topic: pandas / NumPy / ML (scientist)', 'assessment.html']],
-    '2026-12-26': [['code', 90, 'Arrays & Hashing: 3 problems solo, no hints for 15 min', '#/problems?topic=arrays_hashing'], ['sql', 60, 'LeetCode SQL 50: first 5 problems', 'https://leetcode.com/studyplan/top-sql-50/']],
-    '2026-12-27': [['mock', 30, 'Timed coding mock: 2 problems', '#/mock'], ['mock', 60, 'Timed role assessment', 'assessment.html']],
-  }
+  // The plan starts on Thu, Dec 24, so those four days run the first days of a normal week
+  const SPECIAL = { '2026-12-24': 0, '2026-12-25': 1, '2026-12-26': 2, '2026-12-27': 5 }
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const mondayOf = (d) => { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m }
   function weekInfo(mon) {
@@ -951,33 +962,89 @@
     const r = ((n % 3) + 3) % 3
     return { key, topic, tname: TOPIC[topic]?.name || topic, data: DATA_ROTATION[r], role: ROLE_ROTATION[r] }
   }
+  const LESSON_HOW = '1) Read the lesson one section at a time and write each idea in your own words in your notes (30 min). 2) Do the Quick check at the bottom. 3) Click **Practice it**, set 1, untimed (20 min). 4) For every miss, write what you got wrong and why (10 min).'
+  const T = (kind, min, text, href, how) => ({ kind, min, text, href, how })
   function dayTasks(date, w) {
     const k = iso(date)
     if (k < '2026-12-24') return []
-    if (SPECIAL[k]) return SPECIAL[k]
+    const { tname, data, role } = w
     const L = `#/learn/${w.topic}`, P = `#/problems?topic=${w.topic}`, school = k >= SCHOOL_START
+    const sql50 = (n, min) => T('sql', min, `LeetCode SQL 50: next ${n} problems`, SQL50, `Open SQL 50 on LeetCode (sign in) and do the next ${n} in order. After each one, read the top solution and note any new function (window functions, CASE WHEN, date math). Stuck on a concept? The SQL lesson is under Learn > Data Science.`)
+    const lessonData = (d, min) => T('data', min, `${d.name}: lesson + practice set`, `#/learn/${d.key}`, LESSON_HOW)
+    const roleLesson = (min) => T('data', min, `${role.name} (${role.who} topic): lesson + practice set`, `#/learn/${role.key}`, LESSON_HOW)
+    const drill = (d, min, label) => T('data', min, label, `assessment.html#drill=${d.drill}`, 'Untimed set. Say your reasoning before you check each answer. For every miss, reread that part of the lesson and add it to your notes. Aim for 80% or better.')
+    const missed = (min) => T('data', min, 'Data: retry every question you missed', 'assessment.html#missed', 'Retries every multiple choice question you have missed so far, in a new order. Read the explanation again for any you still miss.')
+    // Break: about 3 hours a day. School (from Jan 13): about 2 hours. Practice only.
     const breakDays = [
-      [['code', 90, `${w.tname}: read the lesson, then 2 easy problems`, L], ['data', 60, `${w.data}: practice set`, 'assessment.html']],
-      [['code', 90, `${w.tname}: 2 problems (1 medium)`, P], ['data', 60, `Role topic: ${w.role}`, 'assessment.html']],
-      [['code', 90, `${w.tname}: 3 problems solo, no hints for 15 min`, P], ['sql', 60, 'LeetCode SQL 50: next 5 problems', SQL50], ['sql', 30, 'Site SQL: 2 problems', '#/problems?topic=sql']],
-      [['code', 90, 'Mixed review: redo 3 older problems', '#/review'], ['data', 60, `Role topic: ${w.role}`, 'assessment.html']],
-      [['code', 90, `One harder ${w.tname} problem (stay with it)`, P], ['data', 30, `${w.data}: quick set`, 'assessment.html']],
-      [['mock', 30, 'Timed coding mock: 2 problems', '#/mock'], ['mock', 60, 'Timed role assessment (move up a level at 80%)', 'assessment.html'], ['sql', 60, 'LeetCode SQL 50: next 5 problems', SQL50]],
-      [['code', 60, "Redo every problem you missed this week", '#/review']],
+      [T('code', 100, `${tname}: lesson + 2 Easy problems`, L, '1) Read the lesson (45 min): do every Quick check, step through the visualizer, and at the end write the signals and the Python template from memory in your notes. 2) Scroll to the problem list and do the first 2 Easy problems (55 min). Stuck 15 min? Turn on Guided mode.'),
+        lessonData(data, 80)],
+      [T('code', 100, `${tname}: 2 to 3 problems (1 Medium)`, P, 'Do the next unsolved Easy, then the first Medium, then another if time is left. Give each 25 min before a hint, then open hints one at a time. After each, write one line in your notes: the signal that pointed to the pattern.'),
+        roleLesson(80)],
+      [T('code', 90, `${tname}: 3 problems solo`, P, 'No hints for the first 15 min on each. Then one hint, then the walkthrough if needed. Anything you needed help on shows up later in Review.'),
+        sql50(5, 60),
+        T('sql', 30, 'Site SQL: 2 problems', '#/problems?topic=sql', 'Two SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.')],
+      [T('code', 90, 'Review: redo 3 older problems', '#/review', 'Open Review and redo 3 problems you missed or found slow, starting from a blank editor. Say the approach out loud before you type, like in an interview.'),
+        drill(role, 60, `${role.name}: practice set`),
+        drill(data, 30, `${data.name}: practice set 2`)],
+      [T('code', 120, `${tname}: one Hard-ish problem + one Medium`, P, 'Pick the hardest unsolved problem in the topic. Stay with it for 50 min, then read the walkthrough and re-code it from scratch without looking. Use the rest on one more Medium.'),
+        T('sql', 60, 'Site SQL: 2 to 3 harder problems', '#/problems?topic=sql', 'The Medium and Hard SQL problems here (window functions, top N per group, NULL handling). Write it with CTEs, then check edge cases.')],
+      [T('mock', 45, 'Timed coding mock: 2 problems', '#/mock', 'Timer on, no hints, like a real online assessment. Afterwards, note what slowed you down.'),
+        T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'A full timed test shaped like real screening tests for this role. No notes. When it ends, read the explanation for every miss.'),
+        sql50(5, 60)],
+      [T('code', 90, 'Redo this week\'s misses', '#/review', 'Redo every problem you missed this week from a blank editor.'),
+        missed(60),
+        T('code', 30, 'Reread your notes for the week', '#/week', 'Skim this week\'s Notes boxes (use the day buttons above). Star anything you still can\'t explain without looking.')],
     ]
     const schoolDays = [
-      [['code', 45, `${w.tname}: lesson + 1 easy`, L]],
-      [['code', 45, `${w.tname}: 2 problems`, P]],
-      [['sql', 45, 'LeetCode SQL 50: next 4 problems', SQL50]],
-      [['code', 45, 'Mixed review: redo 2 older problems', '#/review']],
-      [['data', 45, `${w.data} or ${w.role}`, 'assessment.html']],
-      [['mock', 30, 'Timed coding mock', '#/mock'], ['mock', 45, 'Timed role assessment', 'assessment.html']],
-      [['code', 30, 'Redo this week\'s misses', '#/review']],
+      [T('code', 75, `${tname}: lesson + 1 to 2 Easy`, L, 'Read the lesson (40 min) and write the template from memory. Then the first Easy problem or two.'), lessonData(data, 45)],
+      [T('code', 75, `${tname}: 2 problems`, P, 'The next 2 unsolved problems. 25 min each before a hint.'), roleLesson(45)],
+      [T('code', 60, `${tname}: 2 problems solo`, P, 'No hints for the first 15 min on each.'), sql50(5, 60)],
+      [T('code', 60, 'Review: redo 2 older problems', '#/review', 'Redo 2 problems from Review from a blank editor.'), drill(role, 60, `${role.name}: practice set`)],
+      [T('code', 75, `${tname}: one harder problem`, P, 'Stay with it 45 min, then the walkthrough, then re-code it.'), drill(data, 45, `${data.name}: practice set`)],
+      [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.')],
+      [T('code', 60, 'Redo this week\'s misses', '#/review', 'Redo the problems you missed this week.'), missed(60)],
     ]
-    return (school ? schoolDays : breakDays)[(date.getDay() + 6) % 7]
+    const idx = SPECIAL[k] ?? (date.getDay() + 6) % 7
+    return (school ? schoolDays : breakDays)[idx]
   }
   const KIND = { code: 'Coding', data: 'Data', sql: 'SQL', mock: 'Timed' }
   const fmtMin = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`
+  const absUrl = (href) => new URL(href, location.href).href
+
+  // Calendar export: one event per task, back to back from a start time, as an .ics file
+  // (opens in Apple Calendar; Google Calendar imports it from Settings > Import).
+  const calTimes = () => load('lc.week.times', { breakStart: '10:00', schoolStart: '18:00' })
+  function icsFor(mons) {
+    const t = calTimes()
+    const escI = (s) => String(s).replace(/\*\*/g, '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+    const stamp = (d) => `${iso(d).replace(/-/g, '')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DS Practice//Weekly plan//EN', 'CALSCALE:GREGORIAN']
+    const now = new Date()
+    for (const mon of mons) {
+      const w = weekInfo(mon)
+      for (let i = 0; i < 7; i++) {
+        const day = new Date(mon); day.setDate(day.getDate() + i)
+        const [h, m] = (iso(day) >= SCHOOL_START ? t.schoolStart : t.breakStart).split(':').map(Number)
+        const at = new Date(day); at.setHours(h, m, 0, 0)
+        dayTasks(day, w).forEach((task, j) => {
+          const end = new Date(at.getTime() + task.min * 60000)
+          lines.push('BEGIN:VEVENT', `UID:${iso(day)}-${j}@ds-practice`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(end)}`,
+            `SUMMARY:${escI(`${KIND[task.kind]}: ${task.text}`)}`, `DESCRIPTION:${escI(`${task.how}\n\nOpen: ${absUrl(task.href)}`)}`, `URL:${absUrl(task.href)}`, 'END:VEVENT')
+          at.setTime(end.getTime())
+        })
+      }
+    }
+    lines.push('END:VCALENDAR')
+    return lines.join('\r\n')
+  }
+  function downloadIcs(mons, name) {
+    const blob = new Blob([icsFor(mons)], { type: 'text/calendar' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = name
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+
   function pageWeek(offset) {
     const today = new Date(); today.setHours(12, 0, 0, 0)
     const mon = mondayOf(today); mon.setDate(mon.getDate() + 7 * (offset || 0))
@@ -989,24 +1056,50 @@
     const doneCount = (i) => tasks(i).filter((_, j) => st[`${i}.${j}`]).length
     const sd = days[sel], list = tasks(sel)
     const isToday = iso(sd) === iso(today)
-    const total = list.reduce((a, t) => a + t[1], 0)
+    const total = list.reduce((a, t) => a + t.min, 0)
+    const weekMin = days.reduce((a, _, i) => a + tasks(i).reduce((b, t) => b + t.min, 0), 0)
     const range = `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+    const noteKey = `lc.notes.${iso(sd)}`
+    const times = calTimes()
     shell('week', `<section class="wk">
-      <div class="wk-head"><div><div class="eyebrow">This week</div><h1>${esc(range)}</h1>
-        <div class="muted small">Coding topic: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: ${esc(w.data)}</div></div>
-        <div class="wk-nav"><a class="btn" href="#/week?w=${(offset || 0) - 1}">&larr;</a>${offset ? '<a class="btn" href="#/week">This week</a>' : ''}<a class="btn" href="#/week?w=${(offset || 0) + 1}">&rarr;</a></div></div>
+      <div class="wk-head"><div><div class="eyebrow">${offset ? (offset > 0 ? `${offset === 1 ? 'Next week' : `In ${offset} weeks`}` : 'Past week') : 'This week'}</div><h1>${esc(range)}</h1>
+        <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
+        <div class="wk-nav"><a class="btn" href="#/week?w=${(offset || 0) - 1}" title="Previous week">&larr;</a>${offset ? '<a class="btn" href="#/week">Today</a>' : ''}<a class="btn" href="#/week?w=${(offset || 0) + 1}" title="Next week">&rarr;</a></div></div>
+      <details class="card wk-help"><summary><b>How this works</b> <span class="muted small">(read once)</span></summary>
+        <ol><li>Each day has 1 to 3 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
+        <li>Tick the box when a block is done. Ran out of time? Move it to tomorrow; don't double up.</li>
+        <li>Take notes in the <b>Notes</b> box below (saved on this computer) or on paper. Note time is already inside each block.</li>
+        <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li>
+        <li>Put the plan in your calendar with the buttons at the bottom.</li></ol></details>
       <div class="wk-strip">${days.map((d, i) => {
         const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
         return `<a href="#/week?w=${offset || 0}&day=${i}" class="wk-day ${i === sel ? 'sel' : ''} ${td ? 'today' : ''} ${n && c === n ? 'done' : ''}"><b>${names[i]}</b><span>${d.getDate()}</span><i>${!n ? '&ndash;' : c === n ? '&#10003;' : `${c}/${n}`}</i></a>` }).join('')}</div>
       <div class="card wk-card"><div class="wk-title"><h2>${isToday ? 'Today' : esc(sd.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</h2><span class="muted small">${fmtMin(total)}</span></div>
         ${list.length ? '' : '<p class="muted">Nothing planned. Your plan starts Thu, Dec 24.</p>'}
         ${list.map((t, j) => { const id = `${sel}.${j}`, on = !!st[id]
-          return `<label class="wk-task ${on ? 'on' : ''}"><input type="checkbox" data-id="${id}" ${on ? 'checked' : ''}>
-            <span class="wk-tag ${t[0]}">${KIND[t[0]]}</span><span class="wk-text">${esc(t[2])}</span><span class="muted small">${fmtMin(t[1])}</span>
-            ${t[3] ? `<a class="btn btn-sm" href="${t[3]}" ${t[3].startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Go</a>` : ''}</label>` }).join('')}
+          return `<div class="wk-item ${on ? 'on' : ''}"><label class="wk-task ${on ? 'on' : ''}"><input type="checkbox" data-id="${id}" ${on ? 'checked' : ''}>
+            <span class="wk-tag ${t.kind}">${KIND[t.kind]}</span><span class="wk-text">${esc(t.text)}</span><span class="muted small">${fmtMin(t.min)}</span>
+            <a class="btn btn-sm btn-primary" href="${esc(t.href)}" ${t.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Go${t.href.startsWith('http') ? ' &#8599;' : ''}</a></label>
+            <div class="wk-how">${inline(t.how)}</div></div>` }).join('')}
+        ${list.length ? `<div class="wk-notes"><label for="wk-notes"><b>Notes</b> <span class="muted small">for ${esc(sd.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}, saved automatically</span></label>
+          <textarea id="wk-notes" rows="5" placeholder="Key ideas in your own words, the signal for each pattern, and every mistake you made.">${esc(load(noteKey, ''))}</textarea></div>` : ''}
+      </div>
+      <div class="card wk-cal"><h3>Add the plan to your calendar</h3>
+        <p class="muted small">Downloads an .ics file: each block becomes an event with the steps and the link inside. Double-click it to add to Apple Calendar, or in Google Calendar use Settings &gt; Import &amp; export &gt; Import.</p>
+        <div class="wk-cal-row"><label>Break days start at <input type="time" id="t-break" value="${esc(times.breakStart)}"></label>
+          <label>School days (from Jan 13) start at <input type="time" id="t-school" value="${esc(times.schoolStart)}"></label></div>
+        <div class="wk-cal-row"><button class="btn btn-primary" id="cal-this">Download ${offset ? 'this' : 'this'} week</button><button class="btn" id="cal-next">Download the next week</button><button class="btn" id="cal-both">Download both</button></div>
       </div>
       </section>`)
     app.querySelectorAll('.wk-task input').forEach((b) => b.addEventListener('change', () => { st[b.dataset.id] = b.checked; save(skey, st); route() }))
+    const notes = app.querySelector('#wk-notes')
+    if (notes) notes.addEventListener('input', () => save(noteKey, notes.value))
+    const saveTimes = () => save('lc.week.times', { breakStart: app.querySelector('#t-break').value || '10:00', schoolStart: app.querySelector('#t-school').value || '18:00' })
+    app.querySelectorAll('#t-break, #t-school').forEach((i) => i.addEventListener('change', saveTimes))
+    const next = new Date(mon); next.setDate(next.getDate() + 7)
+    app.querySelector('#cal-this').addEventListener('click', () => { saveTimes(); downloadIcs([mon], `ds-practice-${iso(mon)}.ics`) })
+    app.querySelector('#cal-next').addEventListener('click', () => { saveTimes(); downloadIcs([next], `ds-practice-${iso(next)}.ics`) })
+    app.querySelector('#cal-both').addEventListener('click', () => { saveTimes(); downloadIcs([mon, next], `ds-practice-${iso(mon)}-2wk.ics`) })
   }
 
   // ---------- Router ----------
@@ -1018,7 +1111,8 @@
     const params = new URLSearchParams(qs || '')
     document.title = 'DS Practice: Learn to code interview problems in Python 3'
     // Old study plan links (#/today, #/plan) land on the roadmap
-    if (!parts.length || parts[0] === 'today' || parts[0] === 'plan') return pageLearn()
+    if (!parts.length) return pageWeek(0)
+    if (parts[0] === 'today' || parts[0] === 'plan') return pageLearn()
     if (parts[0] === 'learn') return parts[1] ? pageLesson(parts[1]) : pageLearn()
     if (parts[0] === 'problems') return pageProblems(params)
     if (parts[0] === 'review') return pageReview()
