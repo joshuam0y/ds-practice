@@ -1005,7 +1005,9 @@
       [T('code', 60, 'Redo this week\'s misses', '#/review', 'Redo the problems you missed this week.'), missed(60)],
     ]
     const idx = SPECIAL[k] ?? (date.getDay() + 6) % 7
-    return (school ? schoolDays : breakDays)[idx]
+    // Short days: Josh only has 2 hours, so use the 2-hour version of that day
+    const SHORT = { '2026-12-24': true }
+    return (school || SHORT[k] ? schoolDays : breakDays)[idx]
   }
   const KIND = { code: 'Coding', data: 'Data', sql: 'SQL', mock: 'Timed' }
   const fmtMin = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`
