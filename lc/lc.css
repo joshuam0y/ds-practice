@@ -293,3 +293,26 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .lstep-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
 .explain-back { border: 1px solid var(--easy); border-radius: 10px; padding: 8px 14px; margin: 10px 0; }
 .explain-back p { margin: 4px 0; }
+
+/* ---------- This week checklist ---------- */
+.wk { max-width: 760px; margin: 0 auto; }
+.wk-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.wk-head h1 { margin: 2px 0 4px; }
+.wk-nav { display: flex; gap: 6px; }
+.wk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+.wk-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--panel); color: var(--text); text-decoration: none !important; }
+.wk-day b { font-size: 12px; color: var(--muted); } .wk-day span { font-size: 18px; font-weight: 700; } .wk-day i { font-style: normal; font-size: 12px; color: var(--muted); }
+.wk-day.today { border-color: var(--accent); }
+.wk-day.sel { background: var(--accent); border-color: var(--accent); } .wk-day.sel b, .wk-day.sel span, .wk-day.sel i { color: var(--accent-ink); }
+.wk-day.done:not(.sel) i { color: var(--green); font-weight: 700; }
+.wk-title { display: flex; justify-content: space-between; align-items: baseline; }
+.wk-title h2 { margin: 0 0 10px; }
+.wk-task { display: grid; grid-template-columns: 22px auto 1fr auto auto; gap: 10px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--border); cursor: pointer; }
+.wk-task:first-of-type { border-top: 0; }
+.wk-task input { width: 18px; height: 18px; accent-color: var(--green); }
+.wk-task.on .wk-text { text-decoration: line-through; color: var(--muted); }
+.wk-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+.wk-tag.code { color: #2563eb; } .wk-tag.data { color: #9333ea; } .wk-tag.sql { color: #0d9488; } .wk-tag.mock { color: #c2410c; }
+.btn-sm { padding: 4px 10px; font-size: 12.5px; }
+@media (max-width: 600px) { .wk-task { grid-template-columns: 22px 1fr auto; } .wk-tag, .wk-task > .muted { display: none; } .wk-day span { font-size: 15px; } }

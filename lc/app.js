@@ -93,7 +93,7 @@
   function shell(active, body, opts = {}) {
     const st = status()
     const solved = PROBLEMS.filter((p) => st[p.id] === 'solved').length
-    const nav = [['learn', '#/', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review'], ['mock', '#/mock', 'Timed mock']]
+    const nav = [['learn', '#/', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review'], ['mock', '#/mock', 'Timed mock'], ['week', '#/week', 'This week']]
     app.innerHTML = `<header class="top">
       <a class="brand" href="#/"><span class="logo">{ }</span> DS Practice</a>
       <nav>${nav.map(([k, h, n]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${n}</a>`).join('')}
@@ -925,6 +925,90 @@
     shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to Learn</a></p></section>')
   }
 
+  // ---------- This week (a light weekly checklist) ----------
+
+  const WEEK_TOPICS = [['2026-12-21', 'arrays_hashing'], ['2026-12-28', 'two_pointers'], ['2027-01-04', 'sliding_window'], ['2027-01-11', 'stack'],
+    ['2027-01-18', 'binary_search'], ['2027-01-25', 'linked_list'], ['2027-02-01', 'trees'], ['2027-02-08', 'heap'], ['2027-02-15', 'graphs'],
+    ['2027-02-22', 'dp_1d'], ['2027-03-01', 'backtracking'], ['2027-03-08', 'intervals'], ['2027-03-15', 'greedy'], ['2027-03-22', 'dp_2d']]
+  const DATA_ROTATION = ['Statistics', 'Probability & Math', 'A/B Testing']
+  const ROLE_ROTATION = ['pandas / NumPy / ML (scientist)', 'Data engineering (engineer)', 'pandas (analyst)']
+  const SQL50 = 'https://leetcode.com/studyplan/top-sql-50/'
+  const SCHOOL_START = '2027-01-13'
+  // First week starts on a Thursday, so it runs the start of the normal week instead
+  const SPECIAL = {
+    '2026-12-24': [['code', 90, 'Arrays & Hashing: read the lesson, then 2 easy problems', '#/learn/arrays_hashing'], ['data', 60, 'Statistics: practice set', 'assessment.html']],
+    '2026-12-25': [['code', 90, 'Arrays & Hashing: 2 problems (1 medium)', '#/problems?topic=arrays_hashing'], ['data', 60, 'Role topic: pandas / NumPy / ML (scientist)', 'assessment.html']],
+    '2026-12-26': [['code', 90, 'Arrays & Hashing: 3 problems solo, no hints for 15 min', '#/problems?topic=arrays_hashing'], ['sql', 60, 'LeetCode SQL 50: first 5 problems', 'https://leetcode.com/studyplan/top-sql-50/']],
+    '2026-12-27': [['mock', 30, 'Timed coding mock: 2 problems', '#/mock'], ['mock', 60, 'Timed role assessment', 'assessment.html']],
+  }
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const mondayOf = (d) => { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m }
+  function weekInfo(mon) {
+    const key = iso(mon)
+    let topic = WEEK_TOPICS[0][1]
+    for (const [d, t] of WEEK_TOPICS) if (key >= d) topic = t
+    const n = Math.round((mon - new Date('2026-12-21T12:00:00')) / 6048e5)
+    const r = ((n % 3) + 3) % 3
+    return { key, topic, tname: TOPIC[topic]?.name || topic, data: DATA_ROTATION[r], role: ROLE_ROTATION[r] }
+  }
+  function dayTasks(date, w) {
+    const k = iso(date)
+    if (k < '2026-12-24') return []
+    if (SPECIAL[k]) return SPECIAL[k]
+    const L = `#/learn/${w.topic}`, P = `#/problems?topic=${w.topic}`, school = k >= SCHOOL_START
+    const breakDays = [
+      [['code', 90, `${w.tname}: read the lesson, then 2 easy problems`, L], ['data', 60, `${w.data}: practice set`, 'assessment.html']],
+      [['code', 90, `${w.tname}: 2 problems (1 medium)`, P], ['data', 60, `Role topic: ${w.role}`, 'assessment.html']],
+      [['code', 90, `${w.tname}: 3 problems solo, no hints for 15 min`, P], ['sql', 60, 'LeetCode SQL 50: next 5 problems', SQL50], ['sql', 30, 'Site SQL: 2 problems', '#/problems?topic=sql']],
+      [['code', 90, 'Mixed review: redo 3 older problems', '#/review'], ['data', 60, `Role topic: ${w.role}`, 'assessment.html']],
+      [['code', 90, `One harder ${w.tname} problem (stay with it)`, P], ['data', 30, `${w.data}: quick set`, 'assessment.html']],
+      [['mock', 30, 'Timed coding mock: 2 problems', '#/mock'], ['mock', 60, 'Timed role assessment (move up a level at 80%)', 'assessment.html'], ['sql', 60, 'LeetCode SQL 50: next 5 problems', SQL50]],
+      [['code', 60, "Redo every problem you missed this week", '#/review']],
+    ]
+    const schoolDays = [
+      [['code', 45, `${w.tname}: lesson + 1 easy`, L]],
+      [['code', 45, `${w.tname}: 2 problems`, P]],
+      [['sql', 45, 'LeetCode SQL 50: next 4 problems', SQL50]],
+      [['code', 45, 'Mixed review: redo 2 older problems', '#/review']],
+      [['data', 45, `${w.data} or ${w.role}`, 'assessment.html']],
+      [['mock', 30, 'Timed coding mock', '#/mock'], ['mock', 45, 'Timed role assessment', 'assessment.html']],
+      [['code', 30, 'Redo this week\'s misses', '#/review']],
+    ]
+    return (school ? schoolDays : breakDays)[(date.getDay() + 6) % 7]
+  }
+  const KIND = { code: 'Coding', data: 'Data', sql: 'SQL', mock: 'Timed' }
+  const fmtMin = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`
+  function pageWeek(offset) {
+    const today = new Date(); today.setHours(12, 0, 0, 0)
+    const mon = mondayOf(today); mon.setDate(mon.getDate() + 7 * (offset || 0))
+    const w = weekInfo(mon), skey = `lc.week.${w.key}`, st = load(skey, {})
+    const days = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return d })
+    const pick = location.hash.match(/day=(\d)/), sel = pick ? +pick[1] : (offset ? 0 : (today.getDay() + 6) % 7)
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    const tasks = (i) => dayTasks(days[i], w)
+    const doneCount = (i) => tasks(i).filter((_, j) => st[`${i}.${j}`]).length
+    const sd = days[sel], list = tasks(sel)
+    const isToday = iso(sd) === iso(today)
+    const total = list.reduce((a, t) => a + t[1], 0)
+    const range = `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+    shell('week', `<section class="wk">
+      <div class="wk-head"><div><div class="eyebrow">This week</div><h1>${esc(range)}</h1>
+        <div class="muted small">Coding topic: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: ${esc(w.data)}</div></div>
+        <div class="wk-nav"><a class="btn" href="#/week?w=${(offset || 0) - 1}">&larr;</a>${offset ? '<a class="btn" href="#/week">This week</a>' : ''}<a class="btn" href="#/week?w=${(offset || 0) + 1}">&rarr;</a></div></div>
+      <div class="wk-strip">${days.map((d, i) => {
+        const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
+        return `<a href="#/week?w=${offset || 0}&day=${i}" class="wk-day ${i === sel ? 'sel' : ''} ${td ? 'today' : ''} ${n && c === n ? 'done' : ''}"><b>${names[i]}</b><span>${d.getDate()}</span><i>${!n ? '&ndash;' : c === n ? '&#10003;' : `${c}/${n}`}</i></a>` }).join('')}</div>
+      <div class="card wk-card"><div class="wk-title"><h2>${isToday ? 'Today' : esc(sd.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</h2><span class="muted small">${fmtMin(total)}</span></div>
+        ${list.length ? '' : '<p class="muted">Nothing planned. Your plan starts Thu, Dec 24.</p>'}
+        ${list.map((t, j) => { const id = `${sel}.${j}`, on = !!st[id]
+          return `<label class="wk-task ${on ? 'on' : ''}"><input type="checkbox" data-id="${id}" ${on ? 'checked' : ''}>
+            <span class="wk-tag ${t[0]}">${KIND[t[0]]}</span><span class="wk-text">${esc(t[2])}</span><span class="muted small">${fmtMin(t[1])}</span>
+            ${t[3] ? `<a class="btn btn-sm" href="${t[3]}" ${t[3].startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Go</a>` : ''}</label>` }).join('')}
+      </div>
+      </section>`)
+    app.querySelectorAll('.wk-task input').forEach((b) => b.addEventListener('change', () => { st[b.dataset.id] = b.checked; save(skey, st); route() }))
+  }
+
   // ---------- Router ----------
 
   function route() {
@@ -939,6 +1023,7 @@
     if (parts[0] === 'problems') return pageProblems(params)
     if (parts[0] === 'review') return pageReview()
     if (parts[0] === 'mock') return pageMock(parts[1])
+    if (parts[0] === 'week') return pageWeek(+(params.get('w') || 0))
     if (parts[0] === 'p' && parts[1]) {
       const p = PROBLEM[decodeURIComponent(parts[1])]
       if (p) document.title = `${p.num}. ${p.title} - DS Practice`
