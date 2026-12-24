@@ -2,6 +2,7 @@
 import json, os
 from lessons3 import L
 from sql_lesson import SQL_LAB
+from pandas_lab import PD_TASKS
 
 def svg(w, h, body):
     return f'<svg viewBox="0 0 {w} {h}" class="dg" role="img" xmlns="http://www.w3.org/2000/svg">{body}</svg>'
@@ -161,10 +162,14 @@ add('pandas', '1.', tryit=[
   Y("Translate: `SELECT * FROM loans WHERE status = 'late' AND amount > 1000`.", "```python\nloans[(loans.status == 'late') & (loans.amount > 1000)]\n```\nParentheses and `&` are required.")])
 add('pandas', '2.', tryit=[
   Y("customers has 100 rows; after `customers.merge(orders, on='customer_id')` you get 340 rows. Bug?", "Not necessarily: customers with several orders appear once per order (one-to-many), and customers with no orders vanish (inner join). Decide the grain you want, aggregate orders first if needed, and use `how='left'` to keep everyone.")])
+add('pandas', '4.', tryit=[
+  Y("transactions has 11 rows across 5 accounts. How many rows do `groupby('account_id')['amount'].sum()` and `.transform('sum')` return?", "**5** and **11**. agg collapses to one row per group; transform hands each original row its group's value, so you can put it in a new column."),
+  Y("`customers[customers.city != 'Boston']`: does Dev (city is None) come back? Would he in SQL with `WHERE city <> 'Boston'`?", "**pandas: yes.** NaN != 'Boston' is True in pandas. **SQL: no**, NULL <> 'Boston' is unknown. Same-looking code, different answer: say which one you mean."),
+  Y("Write the pandas for: `SELECT branch, COUNT(*) AS n FROM loans GROUP BY branch HAVING COUNT(*) > 1`.", "```python\nout = loans.groupby('branch', as_index=False).agg(n=('id', 'size'))\nout = out[out.n > 1]\n```\nHAVING is just a filter after the groupby.")])
 # ---- NumPy
 add('ds_numpy', '1.', diagram='axis', tryit=[
   Y("a = np.arange(12).reshape(3, 4). What is a.sum(axis=1).shape and a.mean(axis=0).shape?", "sum over axis=1 collapses columns: shape **(3,)**. mean over axis=0 collapses rows: shape **(4,)**.")])
-add('ds_numpy', '2.', tryit=[
+add('ds_numpy', '2.', lab='npaxis', tryit=[
   Y("X is (100, 3). Subtract each ROW's mean from that row.", "`X - X.mean(axis=1, keepdims=True)` (or `X.mean(axis=1)[:, None]`): the means have shape (100, 1), which broadcasts across the 3 columns.")])
 add('ds_numpy', '3.', tryit=[
   Y("Replace negatives in x with 0 without a loop. Count how many values are above 10.", "`np.where(x < 0, 0, x)` (or `np.maximum(x, 0)`); `(x > 10).sum()`.")])
@@ -188,7 +193,7 @@ add('ds_de', '1.', diagram='star', tryit=[
   Y("Design a star schema for card transactions analytics: name the fact table and 3 dimensions.", "Fact: **fact_transactions** (amount, timestamps, keys). Dimensions: **dim_customer**, **dim_merchant**, **dim_date** (also dim_card, dim_location).")])
 add('ds_de', '2.', tryit=[
   Y("Most queries filter `WHERE txn_date >= '2026-12-01'` on a 5 TB table. What two things speed this up?", "**Partition by date** (scan only recent partitions) and store it in a **columnar** format/warehouse; an index on txn_date helps in an OLTP database.")])
-add('ds_de', '3.', tryit=[
+add('ds_de', '3.', lab='idempotent', tryit=[
   Y("A pipeline appends yesterday's rows. Sometimes it runs twice. Fix?", "Make it **idempotent**: delete-and-reload (overwrite) that date's partition, or MERGE/upsert on the primary key.")])
 
 import sqlite3
@@ -214,6 +219,6 @@ assert '\u2014' not in txt, 'em dash found'
 p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'lc', 'data', 'ds_lessons.js')
 lab_txt = json.dumps(SQL_LAB, ensure_ascii=False)
 assert '\u2014' not in lab_txt
-open(p, 'w').write('window.LC_DS_LESSONS = ' + txt + '\nwindow.LC_SQL_LAB = ' + lab_txt + '\n')
+open(p, 'w').write('window.LC_DS_LESSONS = ' + txt + '\nwindow.LC_SQL_LAB = ' + lab_txt + '\nwindow.LC_PD_LAB = ' + json.dumps(PD_TASKS, ensure_ascii=False) + '\n')
 n_try = sum(len(s.get('tryit', [])) for k in ORDER for s in L[k]['lesson']['sections'])
 print('wrote', os.path.normpath(p), len(txt), 'bytes;', n_try, 'exercises;', n_sql, 'SQL playground tasks')

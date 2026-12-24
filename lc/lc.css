@@ -388,3 +388,11 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .sq-verdict.bad { border-left: 4px solid #e5484d; }
 .sq-exp summary { cursor: pointer; color: var(--link); margin: 6px 0; }
 .sq-solpre { background: var(--panel2); border-radius: 8px; padding: 10px; overflow-x: auto; }
+
+/* NumPy and pipeline labs */
+.np-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.np-arrow { font-size: 22px; color: var(--muted); }
+.np-cols td { border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.np-rows td { border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.np-all td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.lab-tab td.bad { color: #e5484d; font-weight: 700; }

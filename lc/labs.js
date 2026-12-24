@@ -243,5 +243,166 @@
     show(0)
   }
   if (window.LC_SQL_LAB) for (const name of Object.keys(window.LC_SQL_LAB.sets)) LABS['sql-' + name] = (el) => sqlLab(el, name, window.LC_SQL_LAB.sets[name])
+
+  // pandas playground: the same bank as DataFrames. Runs in the browser's Python (Pyodide) and grades `result`.
+  const pyLit = (v) => (v === null ? 'None' : typeof v === 'number' ? String(v) : JSON.stringify(v))
+  function pdPrelude() {
+    const DB = window.LC_SQL_LAB.tables
+    const frames = DB.map((t) => `pd.DataFrame([${t.rows.map((r) => `[${r.map(pyLit).join(', ')}]`).join(', ')}], columns=${JSON.stringify(t.columns.map((c) => c[0]))})`)
+    return `import pandas as pd, numpy as np, json, numbers
+def _data():
+    return (${frames.join(',\n            ')})
+${DB.map((t) => t.name).join(', ')} = _data()
+def _norm(x):
+    if isinstance(x, pd.Series):
+        x = x.to_frame(x.name if x.name is not None else 'value')
+    if not isinstance(x, pd.DataFrame):
+        raise TypeError('result should be a DataFrame, but it is a ' + type(x).__name__)
+    if isinstance(x.index, pd.MultiIndex) or x.index.name is not None:
+        x = x.reset_index()
+    else:
+        x = x.reset_index(drop=True)
+    def v(a):
+        if a is None or (isinstance(a, float) and a != a): return None
+        if isinstance(a, (bool, np.bool_)): return bool(a)
+        if isinstance(a, numbers.Number): return round(float(a), 2)
+        return str(a)
+    return {'columns': [str(c) for c in x.columns], 'rows': [[v(a) for a in r] for r in x.itertuples(index=False, name=None)]}
+def _check(ref):
+    g = globals()
+    if 'result' not in g:
+        return json.dumps({'pass': False, 'reason': 'There is no variable named result. End your code with result = ...'})
+    try:
+        got = _norm(g['result'])
+    except Exception as e:
+        return json.dumps({'pass': False, 'reason': str(e)})
+    env = {'pd': pd, 'np': np}
+    ${DB.map((t) => `env['${t.name}']`).join(', ')} = _data()
+    exec(ref, env)
+    want = _norm(env['result'])
+    gr, wr = got['rows'], want['rows']
+    if got['columns'] != want['columns']:
+        reason = 'Columns should be ' + str(want['columns']) + ', yours are ' + str(got['columns']) + '.'
+        if 'index' in got['columns']:
+            reason += " The extra 'index' column comes from reset_index(): use reset_index(drop=True)."
+    elif len(gr) != len(wr):
+        reason = 'Wrong row count: expected ' + str(len(wr)) + ', got ' + str(len(gr)) + '.'
+    elif gr == wr:
+        reason = None
+    elif sorted(map(repr, gr)) == sorted(map(repr, wr)):
+        reason = 'Right rows, wrong order. Check sort_values and its tie-break (ascending=[...] per column).'
+    else:
+        i = next(k for k in range(len(wr)) if gr[k] != wr[k])
+        reason = 'Wrong values in row ' + str(i + 1) + ': expected ' + str(wr[i]) + ', got ' + str(gr[i]) + '.'
+    return json.dumps({'pass': reason is None, 'reason': reason or 'Output matches.', 'got': got, 'expected': want})
+`
+  }
+  LABS['pd-play'] = (el) => {
+    const items = window.LC_PD_LAB || [], DB = window.LC_SQL_LAB.tables
+    const doneKey = 'lc.pdlab.done', codeKey = (i) => `lc.pdlab.${i}`
+    const getDone = () => { try { return JSON.parse(localStorage.getItem(doneKey)) || {} } catch { return {} } }
+    let cur = 0, shownTable = null, prelude = null
+    el.innerHTML = `<div class="lab-title">pandas playground: same bank, now as DataFrames</div>
+      <div class="sq-tables muted small">DataFrames (click to see them): ${DB.map((t) => `<button class="btn btn-sm sq-t" data-t="${t.name}">${t.name}</button>`).join(' ')}</div>
+      <div class="sq-data"></div>
+      <div class="sq-tabs">${items.map((_, i) => `<button class="sq-tabbtn" data-i="${i}">Task ${i + 1}</button>`).join('')}</div>
+      <p class="sq-q"></p>
+      <textarea class="sq-ed" spellcheck="false" autocapitalize="off" autocomplete="off" rows="7" placeholder="result = ..."></textarea>
+      <div class="sq-row"><button class="btn btn-primary btn-sm sq-run">Run and check</button><button class="btn btn-sm sq-hint">Hint</button><button class="btn btn-sm sq-sol">Show solution</button><span class="muted small">Cmd/Ctrl + Enter runs. First run loads pandas (10 to 30 s).</span></div>
+      <div class="sq-msg"></div><div class="sq-out"></div>`
+    const $ = (q) => el.querySelector(q)
+    const ed = $('.sq-ed')
+    const tabs = () => { const d = getDone(); el.querySelectorAll('.sq-tabbtn').forEach((b) => { const i = +b.dataset.i; b.classList.toggle('on', i === cur); b.classList.toggle('done', !!d[i]); b.textContent = `${d[i] ? '\u2713 ' : ''}Task ${i + 1}` }) }
+    const show = (i) => { cur = i; tabs(); $('.sq-q').innerHTML = `<b>Task ${i + 1}.</b> ${esc(items[i].q)}`; ed.value = localStorage.getItem(codeKey(i)) || ''; $('.sq-msg').innerHTML = ''; $('.sq-out').innerHTML = '' }
+    el.querySelectorAll('.sq-t').forEach((b) => b.addEventListener('click', () => {
+      const t = DB.find((x) => x.name === b.dataset.t)
+      shownTable = shownTable === t.name ? null : t.name
+      el.querySelectorAll('.sq-t').forEach((x) => x.classList.toggle('on', x.dataset.t === shownTable))
+      $('.sq-data').innerHTML = shownTable ? `<div class="muted small">${t.name} (None shows as NaN in number columns)</div>` + sqlTable(t.columns.map((c) => c[0]), t.rows) : ''
+    }))
+    el.querySelectorAll('.sq-tabbtn').forEach((b) => b.addEventListener('click', () => show(+b.dataset.i)))
+    ed.addEventListener('input', () => localStorage.setItem(codeKey(cur), ed.value))
+    let busy = false
+    const run = async () => {
+      if (busy) return
+      if (typeof Runner === 'undefined') { $('.sq-msg').textContent = 'The Python engine did not load. Refresh the page.'; return }
+      busy = true
+      $('.sq-msg').innerHTML = `<span class="muted">${Runner.pythonState() === 'idle' ? 'Loading Python and pandas (first time only, 10 to 30 s)...' : 'Running...'}</span>`
+      prelude ??= pdPrelude()
+      const snippet = `exec(compile(${JSON.stringify(ed.value)}, 'your code', 'exec'), globals())\nprint('@@CHECK@@' + _check(${JSON.stringify(items[cur].solution)}))`
+      let rep
+      try { rep = await Runner.runCustom({ packages: ['pandas'] }, prelude, snippet) } catch (e) { busy = false; $('.sq-msg').innerHTML = `<div class="sq-verdict bad">${esc(e.message)}</div>`; return }
+      busy = false
+      const [printed, json] = (rep.stdout || '').split('@@CHECK@@')
+      let r = null
+      try { r = json ? JSON.parse(json) : null } catch { r = null }
+      if (!r) { $('.sq-msg').innerHTML = `<div class="sq-verdict bad">Your code has an error: ${esc(rep.error || 'unknown error')}</div>`; $('.sq-out').innerHTML = printed ? `<pre class="sq-solpre">${esc(printed)}</pre>` : ''; return }
+      if (r.pass) { const d = getDone(); d[cur] = 1; localStorage.setItem(doneKey, JSON.stringify(d)); tabs() }
+      $('.sq-msg').innerHTML = `<div class="sq-verdict ${r.pass ? 'ok' : 'bad'}">${r.pass ? 'Correct.' : 'Not yet.'} ${esc(r.reason)}</div>`
+      $('.sq-out').innerHTML = (printed ? `<div class="muted small">Printed</div><pre class="sq-solpre">${esc(printed)}</pre>` : '')
+        + (r.got ? `<div class="muted small">Your result (${r.got.rows.length} rows)</div>` + sqlTable(r.got.columns, r.got.rows) : '')
+        + (r.expected && !r.pass ? `<details class="sq-exp"><summary>Show the expected output</summary>${sqlTable(r.expected.columns, r.expected.rows)}</details>` : '')
+        + (r.pass && cur < items.length - 1 ? `<button class="btn btn-sm sq-next">Next task</button>` : '')
+      const nx = $('.sq-next'); if (nx) nx.addEventListener('click', () => show(cur + 1))
+    }
+    $('.sq-run').addEventListener('click', run)
+    ed.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run() }
+      if (e.key === 'Tab') { e.preventDefault(); ed.setRangeText('    ', ed.selectionStart, ed.selectionEnd, 'end') }
+    })
+    $('.sq-hint').addEventListener('click', () => { $('.sq-msg').innerHTML = `<div class="sq-verdict">Hint: ${esc(items[cur].hint)}</div>` })
+    $('.sq-sol').addEventListener('click', () => { $('.sq-msg').innerHTML = `<div class="muted small">One correct answer (yours can differ and still pass):</div><pre class="sq-solpre"><code>${esc(items[cur].solution)}</code></pre><button class="btn btn-sm sq-use">Copy into the editor</button>`; $('.sq-use').addEventListener('click', () => { ed.value = items[cur].solution; localStorage.setItem(codeKey(cur), ed.value); ed.focus() }) })
+    show(0)
+  }
+
+  // NumPy: axis and broadcasting on a 3 x 4 array, with shapes
+  LABS.npaxis = (el) => {
+    const A = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]
+    const OPS = {
+      'a.sum(axis=0)': () => ({ out: [A[0].map((_, j) => A.reduce((s, r) => s + r[j], 0))], shape: '(4,)', hl: 'cols', note: 'axis=0 runs DOWN the rows: one answer per column. The rows dimension (3) disappears.' }),
+      'a.sum(axis=1)': () => ({ out: A.map((r) => [r.reduce((s, x) => s + x, 0)]), shape: '(3,)', hl: 'rows', note: 'axis=1 runs ACROSS the columns: one answer per row. The columns dimension (4) disappears.' }),
+      'a.sum()': () => ({ out: [[66]], shape: '()  (a single number)', hl: 'all', note: 'No axis: everything collapses to one number.' }),
+      'a + np.array([10, 20, 30, 40])': () => ({ out: A.map((r) => r.map((x, j) => x + [10, 20, 30, 40][j])), shape: '(3, 4)', hl: 'none', note: 'Shapes (3, 4) and (4,): line up from the RIGHT, 4 matches 4, and the missing dimension is stretched. The row is added to every row.' }),
+      'a + np.array([[100], [200], [300]])': () => ({ out: A.map((r, i) => r.map((x) => x + [100, 200, 300][i])), shape: '(3, 4)', hl: 'none', note: 'Shapes (3, 4) and (3, 1): 4 vs 1 stretches, 3 matches 3. The column is added to every column. This is what keepdims=True or [:, None] give you.' }),
+      'a + np.array([100, 200, 300])': () => ({ err: 'ValueError: operands could not be broadcast together with shapes (3,4) (3,)', note: 'From the right: 4 vs 3, neither is 1, so it fails. Reshape to (3, 1) with [:, None] to add per row.' }),
+      'a - a.mean(axis=1, keepdims=True)': () => ({ out: A.map((r) => r.map((x) => x - (r[0] + r[3]) / 2)), shape: '(3, 4)', hl: 'none', note: 'Row means have shape (3, 1) thanks to keepdims, so they broadcast across each row: every row is now centered at 0.' }),
+    }
+    el.innerHTML = `<div class="lab-title">Lab: axis and broadcasting, with shapes</div>
+      <p class="muted small"><code>a = np.arange(12).reshape(3, 4)</code>, shape (3, 4). Pick an operation and <b>predict the output shape before you look</b>.</p>
+      <div class="sq-tabs">${Object.keys(OPS).map((k, i) => `<button class="sq-tabbtn" data-op="${i}"><code>${esc(k)}</code></button>`).join('')}</div>
+      <div class="lab-out np-out"></div>`
+    const grid = (M, cls = '') => `<table class="lab-tab ${cls}">${M.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`
+    const draw = (i) => {
+      const [k, f] = Object.entries(OPS)[i]; const r = f()
+      el.querySelectorAll('[data-op]').forEach((b) => b.classList.toggle('on', +b.dataset.op === i))
+      el.querySelector('.np-out').innerHTML = `<div class="np-row"><div><div class="muted small">a, shape (3, 4)</div>${grid(A, 'np-' + (r.hl || 'none'))}</div><div class="np-arrow">&rarr;</div>
+        <div><div class="muted small"><code>${esc(k)}</code></div>${r.err ? `<div class="sq-verdict bad">${esc(r.err)}</div>` : grid(r.out) + `<div class="small">shape <b>${esc(r.shape)}</b></div>`}</div></div>
+        <p class="small">${esc(r.note)}</p>`
+    }
+    el.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => draw(+b.dataset.op))); draw(0)
+  }
+
+  // Data engineering: why loads must be idempotent
+  LABS.idempotent = (el) => {
+    const source = [{ d: 'Dec 22', n: 120, amt: 5400 }, { d: 'Dec 23', n: 95, amt: 4100 }]
+    let table = []
+    el.innerHTML = `<div class="lab-title">Lab: run the same daily load twice</div>
+      <p class="muted small">The source has 120 orders ($5,400) on Dec 22 and 95 orders ($4,100) on Dec 23. A scheduler retries jobs when they time out, so the same day can load twice. Click the buttons, then compare the warehouse with the source.</p>
+      <div class="sq-row"><button class="btn btn-sm" data-a="append">Append load: Dec 23</button><button class="btn btn-sm" data-a="overwrite">Overwrite partition: Dec 23</button><button class="btn btn-sm" data-a="base">Load Dec 22</button><button class="btn btn-sm" data-a="reset">Reset</button></div>
+      <div class="lab-out idem-out"></div>`
+    const draw = (msg) => {
+      const by = {}; table.forEach((r) => { by[r.d] = by[r.d] || { n: 0, amt: 0, loads: 0 }; by[r.d].n += r.n; by[r.d].amt += r.amt; by[r.d].loads++ })
+      const rows = source.map((s) => { const w = by[s.d]; const bad = w && (w.n !== s.n); return `<tr><td>${s.d}</td><td>${s.n} / $${s.amt.toLocaleString()}</td><td class="${bad ? 'bad' : ''}">${w ? `${w.n} / $${w.amt.toLocaleString()}` : '-'}</td><td>${w ? w.loads : 0}</td></tr>` }).join('')
+      el.querySelector('.idem-out').innerHTML = `<table class="lab-tab"><tr><th>Day</th><th>Source (orders / revenue)</th><th>Warehouse</th><th>Loads</th></tr>${rows}</table>${msg ? `<p class="small">${msg}</p>` : ''}`
+    }
+    el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
+      const a = b.dataset.a
+      if (a === 'reset') { table = []; return draw('') }
+      if (a === 'base') { table = table.filter((r) => r.d !== 'Dec 22'); table.push({ ...source[0] }); return draw('Dec 22 loaded with overwrite.') }
+      if (a === 'append') { table.push({ ...source[1] }); const n = table.filter((r) => r.d === 'Dec 23').length; return draw(n > 1 ? '<b>Double counted.</b> INSERT appended the same rows again, so revenue for Dec 23 is now wrong in every dashboard. This is not idempotent.' : 'Loaded once. Now click Append again to simulate a retry.') }
+      if (a === 'overwrite') { table = table.filter((r) => r.d !== 'Dec 23'); table.push({ ...source[1] }); return draw('<b>Idempotent:</b> delete the Dec 23 partition, then insert it (or MERGE on the order id). Run it 1 time or 10 times, the result is the same.') }
+    }))
+    draw('')
+  }
   LC.mountLab = (el, name) => { if (LABS[name]) LABS[name](el); else el.innerHTML = `<p class="muted">Unknown lab ${esc(name)}</p>` }
 })()
