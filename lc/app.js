@@ -176,6 +176,8 @@
       + vis(s.visual) + (s.lab ? `<div class="lab" data-lab="${esc(s.lab)}"></div>` : '') + tryHtml(s.tryit, i)])
     if (L.template) parts.push(['template', 'Python 3 template', LC.codeBlock(L.template, 'python', { numbers: true })])
     if (L.example) parts.push(['example', `Worked example: ${L.example.title || ''}`, md(L.example.problem) + md(L.example.walkthrough) + vis(L.example.visual)])
+    const drills = (window.LC_DRILLS || {})[key]
+    if (drills?.length) parts.push(['yourturn', 'Your turn: think it through', `<p class="muted">Do these before the problems. Answer on paper or out loud, then check. If you miss one, reread the core idea above.</p>${tryHtml(drills, 'd')}`])
     const rest = visuals.map((_, i) => i).filter((i) => !usedVisual.has(i))
     // Visuals not placed above get their own section (computed after the others are placed)
     const visSecIndex = parts.length
