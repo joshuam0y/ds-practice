@@ -1,6 +1,7 @@
 # Builds lc/data/ds_lessons.js: lesson text (lessons1-3) plus in-lesson exercises ("Your turn"), labs and diagrams.
 import json, os
 from lessons3 import L
+from sql_lesson import SQL_LAB
 
 def svg(w, h, body):
     return f'<svg viewBox="0 0 {w} {h}" class="dg" role="img" xmlns="http://www.w3.org/2000/svg">{body}</svg>'
@@ -40,6 +41,10 @@ D = {
    + R(170, 15, 140, 40, 'node') + T(240, 40, 'A: control (50%)', cls='sm') + R(170, 95, 140, 40, 'node') + T(240, 120, 'B: new version (50%)', cls='sm')
    + A(310, 35, 370, 70) + A(310, 115, 370, 80) + R(370, 55, 180, 40, 'box') + T(460, 80, 'compare metric, CI, p', cls='sm')),
    'Randomly split users, change one thing for B, compare the primary metric (and guardrails).'),
+ 'join': (svg(560, 150, DEFS + R(5, 10, 120, 92, 'node') + T(65, 28, 'customers', cls='b') + T(65, 50, 'Ana', cls='sm') + T(65, 70, 'Ben', cls='sm') + T(65, 90, 'Dev', cls='sm')
+   + R(170, 10, 140, 92, 'node') + T(240, 28, 'accounts', cls='b') + T(240, 50, '10 (Ana)', cls='sm') + T(240, 70, '11 (Ana)', cls='sm') + T(240, 90, '12 (Ben)', cls='sm')
+   + A(312, 56, 350, 56) + R(355, 10, 200, 132, 'node hi') + T(455, 28, 'LEFT JOIN result', cls='b') + T(455, 50, 'Ana | 10', cls='sm') + T(455, 70, 'Ana | 11', cls='sm') + T(455, 90, 'Ben | 12', cls='sm') + T(455, 110, 'Dev | NULL', cls='sm') + T(455, 132, 'inner join drops Dev', cls='sm')),
+   'Ana matches two accounts, so she appears twice. Dev matches none: LEFT JOIN keeps him with NULLs, an inner join drops him.'),
  'sql_order': (svg(560, 70, DEFS + ''.join(R(5 + i * 79, 15, 72, 36, 'node') + T(41 + i * 79, 38, s, cls='sm') + (A(77 + i * 79, 33, 84 + i * 79, 33) if i < 6 else '') for i, s in enumerate(['FROM/JOIN', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'ORDER BY', 'LIMIT']))),
    'The order SQL actually runs a query in. Anything later in the chain can use what came before, not after.'),
  'window': (svg(560, 150, '<g class="sm">' + T(60, 20, 'branch') + T(150, 20, 'amount') + T(260, 20, 'ROW_NUMBER') + T(360, 20, 'RANK') + T(470, 20, 'DENSE_RANK') + '</g>'
@@ -126,14 +131,30 @@ add('ds_ab', '4.', lab='power', tryit=[
   Y("A test needs 20,000 users per group to detect a 10% lift. About how many for a 5% lift?", "Sample size ~ 1 / MDE^2: halving the lift needs **4x**, about 80,000 per group.")])
 # ---- SQL
 add('sql', '1.', tryit=[
-  Y("Write a query: customers (id, name) with NO loans in table loans (customer_id).", "```sql\nSELECT c.id, c.name\nFROM customers c\nLEFT JOIN loans l ON l.customer_id = c.id\nWHERE l.customer_id IS NULL;\n```\n(NOT EXISTS also works.)"),
-  Y("`SELECT COUNT(phone) FROM customers` returns 80 but the table has 100 rows. Why?", "COUNT(column) skips NULLs: 20 customers have no phone. COUNT(*) would return 100.")])
-add('sql', '2.', diagram='sql_order', tryit=[
-  Y("Branches with average loan amount over 50,000, highest first. Table loans(branch_id, amount).", "```sql\nSELECT branch_id, AVG(amount) AS avg_amount\nFROM loans\nGROUP BY branch_id\nHAVING AVG(amount) > 50000\nORDER BY avg_amount DESC, branch_id;\n```"),
-  Y("Why does `WHERE total > 100` fail right after `SELECT SUM(amount) AS total ... GROUP BY ...`?", "WHERE runs before GROUP BY and SELECT, so `total` doesn't exist yet. Use **HAVING SUM(amount) > 100**.")])
-add('sql', '3.', diagram='window', tryit=[
-  Y("Top 2 transactions by amount per account (ties: keep both if tied for 2nd). Table tx(account_id, tx_id, amount).", "```sql\nWITH r AS (\n  SELECT *, RANK() OVER (PARTITION BY account_id ORDER BY amount DESC) AS rk\n  FROM tx\n)\nSELECT account_id, tx_id, amount FROM r WHERE rk <= 2;\n```\nRANK keeps ties; ROW_NUMBER would cut one."),
-  Y("Month-over-month change in revenue from monthly(month, revenue).", "```sql\nSELECT month, revenue,\n       revenue - LAG(revenue) OVER (ORDER BY month) AS change\nFROM monthly;\n```\nThe first month's change is NULL.")])
+  Y("`WHERE city = 'Boston' OR city = 'Austin' AND signup_date >= '2026-03-01'`. Which customers come back?", "AND binds first, so it means Boston OR (Austin AND signed up in March or later): **Ana, Cara** (Boston) and **Eli** (Austin, March 15). Ben is Austin but signed up in January."),
+  Y("Does `WHERE city <> 'Boston'` return Dev, whose city is NULL?", "**No.** NULL <> 'Boston' is unknown, not true, and WHERE only keeps true rows. Use `WHERE city <> 'Boston' OR city IS NULL`.")])
+add('sql', '2.', diagram='join', tryit=[
+  Y("How many rows does `customers JOIN loans ON loans.customer_id = customers.id` return? Which customer is missing?", "**6 rows** (one per loan; Ben appears twice). **Dev** is missing: he has no loan, and an inner join drops him."),
+  Y("Write a query: customers (id, name) with NO loans.", "```sql\nSELECT c.id, c.name\nFROM customers c\nLEFT JOIN loans l ON l.customer_id = c.id\nWHERE l.id IS NULL;\n```\nOn our data: Dev. `NOT EXISTS (SELECT 1 FROM loans l WHERE l.customer_id = c.id)` also works."),
+  Y("You join customers to accounts AND to loans in one query, then SUM(loans.amount) per customer. Ana has 2 accounts and one 20000 loan. What total do you get, and why?", "**40000.** Her one loan row is paired with each of her 2 accounts, so it is counted twice. Sum loans per customer in a CTE first, then join.")])
+add('sql', '3.', diagram='sql_order', tryit=[
+  Y("On accounts (balances 1200, 5000, 300, 800, NULL, 0): what do COUNT(*), COUNT(balance) and AVG(balance) return?", "**6, 5, 1460.** COUNT(balance) and AVG skip the NULL: 7300 / 5 = 1460."),
+  Y("Branches with average loan amount over 50,000, highest first. Table loans(branch, amount).", "```sql\nSELECT branch, AVG(amount) AS avg_amount\nFROM loans\nGROUP BY branch\nHAVING AVG(amount) > 50000\nORDER BY avg_amount DESC, branch;\n```\nHAVING, not WHERE: WHERE runs before the averages exist."),
+  Y("In SQLite, `SELECT 2 / 3, 2 * 1.0 / 3` returns what?", "**0 and 0.667.** Integer divided by integer is integer division in SQLite and Postgres. Make one side a decimal.")])
+add('sql', '4.', tryit=[
+  Y("The average loan is 93000 / 6 = 15500. Which loan ids does `WHERE amount > (SELECT AVG(amount) FROM loans)` return?", "Loans over 15500: **1** (20000) and **4** (30000)."),
+  Y("Loans above their own branch's average: which ids? (Downtown: 20000, 15000, 15000. Uptown: 5000, 30000. Airport: 8000.)", "Downtown average 16667: **id 1**. Uptown average 17500: **id 4**. Airport's only loan equals its average, so it is not above it.")])
+add('sql', '5.', diagram='window', tryit=[
+  Y("Top 2 transactions by amount per account (keep both if tied for 2nd). Table transactions(account_id, id, amount).", "```sql\nWITH r AS (\n  SELECT *, RANK() OVER (PARTITION BY account_id ORDER BY amount DESC) AS rk\n  FROM transactions\n)\nSELECT account_id, id, amount FROM r WHERE rk <= 2;\n```\nRANK keeps ties; ROW_NUMBER would cut one."),
+  Y("Month-over-month change in revenue from monthly(month, revenue).", "```sql\nSELECT month, revenue,\n       revenue - LAG(revenue) OVER (ORDER BY month) AS change\nFROM monthly;\n```\nThe first month's change is NULL."),
+  Y("Each transaction's share of its account's total, as a percent.", "```sql\nSELECT id, account_id, amount,\n       100.0 * amount / SUM(amount) OVER (PARTITION BY account_id) AS pct\nFROM transactions;\n```\nNo ORDER BY inside OVER, so the SUM covers the whole account, not a running total.")])
+add('sql', '6.', tryit=[
+  Y("Total deposits (amount > 0) per month from transactions. What are the three totals?", "```sql\nSELECT DATE_FORMAT(tx_date, '%Y-%m') AS month, SUM(amount) AS deposits\nFROM transactions WHERE amount > 0\nGROUP BY month ORDER BY month;\n```\n2026-03: **1800**, 2026-04: **2100**, 2026-05: **1100**. (The withdrawals -200 and -50 are filtered out.)"),
+  Y("Why is `ts BETWEEN '2026-03-01' AND '2026-03-31'` risky on a timestamp column?", "`'2026-03-31 14:00'` sorts after `'2026-03-31'`, so the whole last day is dropped. Use `ts >= '2026-03-01' AND ts < '2026-04-01'`.")])
+add('sql', '7.', tryit=[
+  Y("Third highest distinct loan amount? (Amounts: 20000, 15000, 5000, 30000, 15000, 8000.)", "Distinct amounts sorted: 30000, 20000, 15000, 8000, 5000. Third: **15000**. That's DENSE_RANK = 3."),
+  Y("A user logged in on Jan 1, 2, 2, 3, 7, 8. Apply gaps and islands: what streaks come out?", "DISTINCT first: 1, 2, 3, 7, 8. Subtract row numbers 1 to 5: 0, 0, 0, 3, 3. Streaks: **Jan 1 to 3 (3 days)** and **Jan 7 to 8 (2 days)**. Without DISTINCT the duplicate Jan 2 would split the first streak."),
+  Y("Which pattern: \"Find users who bought in January but not in February.\"", "**Did A but not B**: `WHERE EXISTS (January purchase) AND NOT EXISTS (February purchase)`, or GROUP BY user with `HAVING SUM(CASE WHEN jan ...) > 0 AND SUM(CASE WHEN feb ...) = 0`.")])
 # ---- pandas
 add('pandas', '1.', tryit=[
   Y("df has columns branch, amount. Get average amount per branch as a DataFrame with columns branch, avg_amount, sorted by avg_amount descending.", "```python\nout = (df.groupby('branch', as_index=False)\n        .agg(avg_amount=('amount', 'mean'))\n        .sort_values('avg_amount', ascending=False))\n```"),
@@ -170,11 +191,29 @@ add('ds_de', '2.', tryit=[
 add('ds_de', '3.', tryit=[
   Y("A pipeline appends yesterday's rows. Sometimes it runs twice. Fix?", "Make it **idempotent**: delete-and-reload (overwrite) that date's partition, or MERGE/upsert on the primary key.")])
 
+import sqlite3
+def check_sql_lab():
+    con = sqlite3.connect(':memory:')
+    for t in SQL_LAB['tables']:
+        con.execute(f"CREATE TABLE {t['name']} ({', '.join(n + ' ' + ty for n, ty in t['columns'])})")
+        con.executemany(f"INSERT INTO {t['name']} VALUES ({', '.join('?' * len(t['columns']))})", t['rows'])
+    n = 0
+    for name, items in SQL_LAB['sets'].items():
+        for i, it in enumerate(items):
+            rows = con.execute(it['solution']).fetchall()
+            assert rows, f'{name} {i + 1}: no rows'
+            n += 1
+            if os.environ.get('SHOW_SQL'): print(f'-- {name} {i + 1}:', rows)
+    return n
+n_sql = check_sql_lab()
+
 ORDER = ['ds_stats', 'ds_prob', 'ds_ab', 'sql', 'pandas', 'ds_numpy', 'ds_ml', 'ds_de']
 out = [dict(key=k, **L[k]) for k in ORDER]
 txt = json.dumps(out, ensure_ascii=False)
 assert '\u2014' not in txt, 'em dash found'
 p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'lc', 'data', 'ds_lessons.js')
-open(p, 'w').write('window.LC_DS_LESSONS = ' + txt + '\n')
+lab_txt = json.dumps(SQL_LAB, ensure_ascii=False)
+assert '\u2014' not in lab_txt
+open(p, 'w').write('window.LC_DS_LESSONS = ' + txt + '\nwindow.LC_SQL_LAB = ' + lab_txt + '\n')
 n_try = sum(len(s.get('tryit', [])) for k in ORDER for s in L[k]['lesson']['sections'])
-print('wrote', os.path.normpath(p), len(txt), 'bytes;', n_try, 'exercises')
+print('wrote', os.path.normpath(p), len(txt), 'bytes;', n_try, 'exercises;', n_sql, 'SQL playground tasks')

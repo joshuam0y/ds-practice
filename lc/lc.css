@@ -372,3 +372,19 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .wk-cal-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 10px; font-size: 14px; }
 .wk-cal-row input { margin-left: 6px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); }
 @media (max-width: 600px) { .wk-how { margin-left: 4px; } }
+
+/* SQL playground */
+.sq-tables { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sq-t.on, .sq-tabbtn.on { border-color: var(--accent); color: var(--accent); }
+.sq-wrap { overflow-x: auto; max-width: 100%; }
+.sq-tab td, .sq-tab th { padding: 3px 10px; font-size: 13px; white-space: nowrap; }
+.sq-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.sq-tabbtn { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.sq-tabbtn.done { color: #22a06b; border-color: #22a06b; }
+.sq-ed { width: 100%; box-sizing: border-box; font-family: 'Source Code Pro', ui-monospace, monospace; font-size: 14px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; resize: vertical; tab-size: 2; }
+.sq-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.sq-verdict { padding: 8px 12px; border-radius: 8px; background: var(--panel2); margin: 6px 0; }
+.sq-verdict.ok { border-left: 4px solid #22a06b; }
+.sq-verdict.bad { border-left: 4px solid #e5484d; }
+.sq-exp summary { cursor: pointer; color: var(--link); margin: 6px 0; }
+.sq-solpre { background: var(--panel2); border-radius: 8px; padding: 10px; overflow-x: auto; }

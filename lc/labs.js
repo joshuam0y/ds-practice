@@ -188,5 +188,60 @@
     el.querySelector('#of-d').addEventListener('input', draw); draw()
   }
 
+
+  // SQL playground: write real queries against the lesson's tiny bank database; Runner checks them
+  const sqlTable = (cols, rows, max = 50) => `<div class="sq-wrap"><table class="lab-tab sq-tab"><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${rows.slice(0, max).map((r) => `<tr>${r.map((v) => `<td>${v === null ? '<i class="muted">NULL</i>' : esc(typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : v)}</td>`).join('')}</tr>`).join('')}</table>${rows.length > max ? `<p class="muted small">${rows.length - max} more rows</p>` : ''}</div>`
+  function sqlLab(el, setName, items) {
+    const DB = window.LC_SQL_LAB.tables
+    const doneKey = 'lc.sqllab.done', codeKey = (i) => `lc.sqllab.${setName}.${i}`
+    const getDone = () => { try { return JSON.parse(localStorage.getItem(doneKey)) || {} } catch { return {} } }
+    let cur = 0, shownTable = null
+    el.innerHTML = `<div class="lab-title">SQL playground: write it, run it, get checked</div>
+      <div class="sq-tables muted small">Tables (click to see the rows): ${DB.map((t) => `<button class="btn btn-sm sq-t" data-t="${t.name}">${t.name}</button>`).join(' ')}</div>
+      <div class="sq-data"></div>
+      <div class="sq-tabs">${items.map((_, i) => `<button class="sq-tabbtn" data-i="${i}">Task ${i + 1}</button>`).join('')}</div>
+      <p class="sq-q"></p>
+      <textarea class="sq-ed" spellcheck="false" autocapitalize="off" autocomplete="off" rows="7" placeholder="SELECT ..."></textarea>
+      <div class="sq-row"><button class="btn btn-primary btn-sm sq-run">Run and check</button><button class="btn btn-sm sq-hint">Hint</button><button class="btn btn-sm sq-sol">Show solution</button><span class="muted small">Cmd/Ctrl + Enter runs</span></div>
+      <div class="sq-msg"></div><div class="sq-out"></div>`
+    const $ = (s) => el.querySelector(s)
+    const ed = $('.sq-ed')
+    const tabs = () => { const d = getDone(); el.querySelectorAll('.sq-tabbtn').forEach((b) => { const i = +b.dataset.i; b.classList.toggle('on', i === cur); b.classList.toggle('done', !!d[`${setName}.${i}`]); b.textContent = `${d[`${setName}.${i}`] ? '\u2713 ' : ''}Task ${i + 1}` }) }
+    const show = (i) => {
+      cur = i; tabs()
+      $('.sq-q').innerHTML = `<b>Task ${i + 1}.</b> ${esc(items[i].q)}`
+      ed.value = localStorage.getItem(codeKey(i)) || ''
+      $('.sq-msg').innerHTML = ''; $('.sq-out').innerHTML = ''
+    }
+    el.querySelectorAll('.sq-t').forEach((b) => b.addEventListener('click', () => {
+      const t = DB.find((x) => x.name === b.dataset.t)
+      shownTable = shownTable === t.name ? null : t.name
+      el.querySelectorAll('.sq-t').forEach((x) => x.classList.toggle('on', x.dataset.t === shownTable))
+      $('.sq-data').innerHTML = shownTable ? `<div class="muted small">${t.name}</div>` + sqlTable(t.columns.map((c) => c[0]), t.rows) : ''
+    }))
+    el.querySelectorAll('.sq-tabbtn').forEach((b) => b.addEventListener('click', () => show(+b.dataset.i)))
+    ed.addEventListener('input', () => localStorage.setItem(codeKey(cur), ed.value))
+    const run = async () => {
+      $('.sq-msg').innerHTML = '<span class="muted">Running...</span>'
+      if (typeof Runner === 'undefined') { $('.sq-msg').textContent = 'The SQL engine did not load. Refresh the page.'; return }
+      let r
+      try { r = await Runner.runSql({ tables: DB, solution: items[cur].solution }, ed.value) } catch (e) { $('.sq-msg').textContent = 'Could not load the SQL engine: ' + e.message; return }
+      if (r.pass) { const d = getDone(); d[`${setName}.${cur}`] = 1; localStorage.setItem(doneKey, JSON.stringify(d)); tabs() }
+      $('.sq-msg').innerHTML = `<div class="sq-verdict ${r.pass ? 'ok' : 'bad'}">${r.pass ? 'Correct.' : 'Not yet.'} ${esc(r.error ? r.error : r.reason || '')}</div>`
+      $('.sq-out').innerHTML = (r.got ? `<div class="muted small">Your output (${r.got.rows.length} rows)</div>` + sqlTable(r.got.columns, r.got.rows) : '')
+        + (r.expected && !r.pass ? `<details class="sq-exp"><summary>Show the expected output</summary>${sqlTable(r.expected.columns, r.expected.rows)}</details>` : '')
+        + (r.pass && cur < items.length - 1 ? `<button class="btn btn-sm sq-next">Next task</button>` : '')
+      const nx = $('.sq-next'); if (nx) nx.addEventListener('click', () => show(cur + 1))
+    }
+    $('.sq-run').addEventListener('click', run)
+    ed.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run() }
+      if (e.key === 'Tab') { e.preventDefault(); const p = ed.selectionStart; ed.setRangeText('  ', p, ed.selectionEnd, 'end') }
+    })
+    $('.sq-hint').addEventListener('click', () => { $('.sq-msg').innerHTML = `<div class="sq-verdict">Hint: ${esc(items[cur].hint)}</div>` })
+    $('.sq-sol').addEventListener('click', () => { $('.sq-msg').innerHTML = `<div class="muted small">One correct answer (yours can differ and still pass):</div><pre class="sq-solpre"><code>${esc(items[cur].solution)}</code></pre><button class="btn btn-sm sq-use">Copy into the editor</button>`; $('.sq-use').addEventListener('click', () => { ed.value = items[cur].solution; localStorage.setItem(codeKey(cur), ed.value); ed.focus() }) })
+    show(0)
+  }
+  if (window.LC_SQL_LAB) for (const name of Object.keys(window.LC_SQL_LAB.sets)) LABS['sql-' + name] = (el) => sqlLab(el, name, window.LC_SQL_LAB.sets[name])
   LC.mountLab = (el, name) => { if (LABS[name]) LABS[name](el); else el.innerHTML = `<p class="muted">Unknown lab ${esc(name)}</p>` }
 })()
