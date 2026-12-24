@@ -7,10 +7,7 @@ assessment. Everything runs in the browser: no backend, no build step to serve i
 
 ## Coding practice (the main site, index.html)
 
-- **Today:** a study plan. Break phase (from the start date through Jan 12, 2027) is about 90 minutes a day in two
-  sessions; from Jan 13 it is 45 minutes a day, 7 days a week (Mon/Tue new topic, Wed/Thu practice, Fri a harder
-  problem, Sat a 30 minute timed mock, Sun light review). The start date is editable and blocks can be checked off.
-- **Learn:** a roadmap from Foundations (how to solve any problem, Python fundamentals with tiny exercises, Big-O,
+- **Learn (the home page):** a roadmap from Foundations (how to solve any problem, Python fundamentals with tiny exercises, Big-O,
   the Python 3 toolkit, recursion, bridge problems) through every pattern (arrays and hashing, two pointers,
   sliding window, stack, binary search, linked list, trees, tries, heaps, backtracking, graphs, advanced graphs,
   1-D and 2-D DP, greedy, intervals, math and geometry, bit manipulation). Each lesson has the signals that point to
@@ -22,6 +19,7 @@ assessment. Everything runs in the browser: no backend, no build step to serve i
   a revealable solution with a line-by-line walkthrough, and a code editor with Run (examples and your own cases)
   and Submit (every hidden test). Failed submissions show the failing test, what it checks, and a targeted tip.
   After solving, "explain it back" asks for the trick and the complexity and compares with the reference.
+- **Timed mock:** 2 problems in 30 minutes with hints and solutions locked.
 - **Review:** problems you attempted but have not solved, ones you solved after opening the solution, and recent
   ones to redo as warm-ups.
 - **Data science track:** the SQL and pandas coding questions from the assessment bank, with the same SQL runner.
@@ -34,7 +32,7 @@ assessment. Everything runs in the browser: no backend, no build step to serve i
 | `index.html` | The coding practice site |
 | `lc/app.js`, `lc/lc.css` | Pages, editor, Run and Submit |
 | `lc/judge.js` | Runs Python 3 answers in Pyodide in a worker; holds the judge (`LC_HARNESS`) that verify.py reuses |
-| `lc/visual.js`, `lc/md.js`, `lc/plan.js` | Visualizer, Markdown, study plan |
+| `lc/visual.js`, `lc/md.js` | Visualizer, Markdown |
 | `lc_src/topics/*.py` | Source of every lesson and problem (format in the docstring of `tools/lc_build.py`) |
 | `tools/lc_build.py` | Builds `lc/data/*.js`: runs every reference solution to compute expected outputs and checks the brute force |
 | `lc/data/*.js` | Built data (commit it; the site loads it directly) |

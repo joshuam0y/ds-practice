@@ -1,5 +1,5 @@
 'use strict'
-// Coding practice app: Today (study plan), Learn (roadmap and lessons), Problems (list with filters),
+// Coding practice app: Learn (roadmap and lessons, the home page), Problems (list with filters),
 // problem pages (statement, guided mode, hints, solution, editor, Run and Submit), Review and timed mocks.
 // Everything is saved in localStorage. Pages are chosen by the URL hash, like #/p/<problem id>.
 
@@ -69,11 +69,6 @@
     pick = pick || pool[0]
     return pick ? `#/p/${pick.id}` : (topics ? `#/learn/${topics[0]}` : '#/problems')
   }
-  function warmupLink() {
-    const today = LC.fmtDate(new Date())
-    const r = load('lc.recent', []).find((x) => x.date !== today && PROBLEM[x.id]) || load('lc.recent', []).find((x) => PROBLEM[x.id])
-    return r ? `#/p/${r.id}` : nextProblem(null)
-  }
   // Suggests what to learn next: the first topic in roadmap order whose lesson isn't done or that is under half solved
   function suggestion() {
     for (const t of TOPICS) {
@@ -98,7 +93,7 @@
   function shell(active, body, opts = {}) {
     const st = status()
     const solved = PROBLEMS.filter((p) => st[p.id] === 'solved').length
-    const nav = [['today', '#/', 'Today'], ['learn', '#/learn', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review']]
+    const nav = [['learn', '#/', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review'], ['mock', '#/mock', 'Timed mock']]
     app.innerHTML = `<header class="top">
       <a class="brand" href="#/"><span class="logo">{ }</span> DS Practice</a>
       <nav>${nav.map(([k, h, n]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${n}</a>`).join('')}
@@ -116,80 +111,6 @@
     return s === 'solved' ? '<span class="st solved" title="Solved">&#10003;</span>' : s === 'attempted' ? '<span class="st tried" title="Attempted">&#9679;</span>' : '<span class="st"></span>'
   }
   const bar = (a, b) => `<span class="bar"><span style="width:${b ? Math.round((100 * a) / b) : 0}%"></span></span>`
-
-  // ---------- Today ----------
-
-  function planHelpers() { return { topicName, warmup: warmupLink, nextProblem } }
-
-  function pageToday() {
-    const today = LC.fmtDate(new Date())
-    const s = LC.plan.settings()
-    let day = LC.plan.dayFor(today, planHelpers())
-    // Before the start date, preview day 1 so there is always something to do
-    if (day.phase === 'before') {
-      const first = LC.plan.dayFor(s.start, planHelpers())
-      day = { ...first, phase: `Preview: your plan starts ${s.start}`, title: `Day 1: ${first.title}` }
-    }
-    const checks = s.checks?.[today] || {}
-    const sug = suggestion()
-    let lastSession = null
-    const blocks = day.blocks.map((b, i) => {
-      const head = b.session && b.session !== lastSession ? `<div class="session">${esc(b.session)}</div>` : ''
-      lastSession = b.session
-      return `${head}<label class="block ${checks[i] ? 'done' : ''}"><input type="checkbox" data-block="${i}" ${checks[i] ? 'checked' : ''}>
-        <span class="mins">${b.min} min</span><span class="bl"><b>${esc(b.label)}</b><small>${esc(b.detail)}</small></span>
-        ${b.link ? `<a class="btn" href="${b.link}">Open</a>` : ''}</label>`
-    }).join('')
-    const total = day.blocks.reduce((n, b) => n + b.min, 0)
-    const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-    const patterns = TOPICS.filter((t) => t.group !== 'Data Science')
-    shell('today', `
-      <div class="today-grid">
-        <section class="card plan-card">
-          <div class="card-head"><div><div class="eyebrow">${esc(dateLabel)} &middot; ${esc(day.phase || '')}</div><h1>${esc(day.title)}</h1></div>
-            ${total ? `<span class="pill">${total} min</span>` : ''}</div>
-          ${day.blocks.length ? `<div class="blocks">${blocks}</div>` : `<p class="muted">Your plan starts on ${esc(s.start)}. Change the start date below to begin today.</p>`}
-          <div class="plan-settings"><label>Plan start date <input type="date" id="plan-start" value="${esc(s.start || LC.plan.DEFAULT_START)}"></label>
-            <a href="#/plan">See the whole plan</a></div>
-        </section>
-        <aside class="side">
-          ${sug ? `<section class="card next-card"><div class="eyebrow">Suggested next</div><h3>${esc(sug.topic.name)}</h3><p class="muted">${esc(sug.why)}</p><a class="btn btn-primary" href="${sug.link}">${esc(sug.action)}</a></section>` : ''}
-          <section class="card"><div class="eyebrow">Progress by pattern</div>
-            <div class="prog-list">${patterns.map((t) => { const p = topicProgress(t); return `<a href="#/learn/${t.key}" class="prog-row"><span class="pn">${p.lesson ? '&#10003; ' : ''}${esc(t.name)}</span>${bar(p.solved, p.total)}<span class="pc">${p.solved}/${p.total}</span></a>` }).join('')}</div>
-          </section>
-        </aside>
-      </div>`)
-    app.querySelectorAll('[data-block]').forEach((cb) => cb.addEventListener('change', () => {
-      const st = LC.plan.settings()
-      st.checks = st.checks || {}
-      st.checks[today] = { ...(st.checks[today] || {}), [cb.dataset.block]: cb.checked }
-      LC.plan.saveSettings(st)
-      cb.closest('.block').classList.toggle('done', cb.checked)
-    }))
-    app.querySelector('#plan-start').addEventListener('change', (e) => {
-      const st = LC.plan.settings()
-      if (e.target.value) { st.start = e.target.value; LC.plan.saveSettings(st); route() }
-    })
-  }
-
-  function pagePlan() {
-    const s = LC.plan.settings()
-    const start = LC.parseDate(s.start || LC.plan.DEFAULT_START)
-    const today = LC.fmtDate(new Date())
-    const rows = []
-    for (let i = 0; i < 77; i++) {
-      const d = LC.addDays(start, i)
-      const ds = LC.fmtDate(d)
-      const day = LC.plan.dayFor(ds, planHelpers())
-      const checks = s.checks?.[ds] || {}
-      const done = day.blocks.length && day.blocks.every((_, j) => checks[j])
-      const mins = day.blocks.reduce((n, b) => n + b.min, 0)
-      rows.push(`<tr class="${ds === today ? 'on' : ''} ${done ? 'done' : ''}"><td>${LC.plan.DAY_NAMES[d.getDay()].slice(0, 3)} ${ds.slice(5)}</td><td>${esc(day.phase || '')}</td><td>${esc(day.title)}</td><td>${mins} min</td><td>${done ? '&#10003;' : ''}</td></tr>`)
-    }
-    shell('today', `<section class="card"><h1>Study plan</h1>
-      <p class="muted">Break phase until Jan 12, 2027: about 90 minutes a day (morning: lesson and guided problems; afternoon: solo practice and review). From Jan 13: 45 minutes a day, 7 days a week. Mon and Tue new topic, Wed and Thu practice, Fri a harder problem, Sat a 30 minute timed mock, Sun light review with no new topic. Topics follow the Learn roadmap. Change the start date on the Today page.</p>
-      <div class="md-table plan-table"><table><thead><tr><th>Day</th><th>Phase</th><th>Focus</th><th>Time</th><th>Done</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`)
-  }
 
   // ---------- Learn ----------
 
@@ -209,8 +130,8 @@
         }).join('')}</div></section>`
     }).join('')
     const sug = suggestion()
-    shell('learn', `<div class="learn-head"><div><h1>Learn</h1><p class="muted">Work top to bottom. Each pattern has a lesson (signals, core idea, template, a step-through visualizer, a worked example, mistakes and a quiz), then problems from Easy to Hard. The first problems of each pattern have a guided mode.</p></div>
-      ${sug ? `<a class="btn btn-primary" href="${sug.link}">Next: ${esc(sug.topic.name)}</a>` : ''}</div>${groups}`)
+    shell('learn', `<div class="learn-head"><div><h1>Learn</h1><p class="muted">Work top to bottom. Each pattern has a lesson (signals, core idea, template, a step-through visualizer, a worked example, mistakes and a quiz), then problems from Easy to Hard. Every problem has a step-by-step walkthrough and a guided mode.</p></div>
+      ${sug ? `<a class="btn btn-primary" href="${sug.link}">Continue: ${esc(sug.topic.name)}</a>` : ''}</div>${groups}`)
   }
 
   function quizHtml(quiz, prefix) {
@@ -233,7 +154,7 @@
   }
 
   function problemRows(ids) {
-    return `<div class="plist">${ids.map((id) => PROBLEM[id]).filter(Boolean).map((p) => `<a class="prow" href="#/p/${p.id}">${statusIcon(p.id)}<span class="pnum">${p.num}.</span><span class="ptitle">${esc(p.title)}${p.guided?.length ? ' <span class="badge">Guided</span>' : ''}${p.concept ? ` <span class="badge soft">${esc(p.concept)}</span>` : ''}</span>${diffTag(p.difficulty)}</a>`).join('')}</div>`
+    return `<div class="plist">${ids.map((id) => PROBLEM[id]).filter(Boolean).map((p) => `<a class="prow" href="#/p/${p.id}">${statusIcon(p.id)}<span class="pnum">${p.num}.</span><span class="ptitle">${esc(p.title)}${p.concept ? ` <span class="badge soft">${esc(p.concept)}</span>` : ''}</span>${diffTag(p.difficulty)}</a>`).join('')}</div>`
   }
 
   function pageLesson(key) {
@@ -266,7 +187,7 @@
     const next = TOPICS.slice(idx + 1).find((x) => x.lesson)
     const prev = TOPICS.slice(0, idx).reverse().find((x) => x.lesson)
     shell('learn', `<div class="lesson-layout">
-      <nav class="toc"><a href="#/learn" class="muted">&larr; Roadmap</a><div class="toc-title">${esc(t.name)}</div>
+      <nav class="toc"><a href="#/" class="muted">&larr; Roadmap</a><div class="toc-title">${esc(t.name)}</div>
         ${parts.map(([id, title]) => `<a href="javascript:void 0" data-sec="${id}">${esc(title)}</a>`).join('')}</nav>
       <article class="lesson">
         <div class="eyebrow">${esc(t.group)} lesson</div><h1>${esc(L.title || t.name)}</h1>
@@ -317,7 +238,7 @@
         <span class="grow"></span><span class="muted">${list.length} problems</span>
       </div>
       <div class="table-card"><table class="ptable"><thead><tr><th>Status</th><th>Title</th><th>Topic</th><th>Difficulty</th></tr></thead><tbody>
-        ${list.map((p) => `<tr data-id="${p.id}"><td>${statusIcon(p.id)}</td><td><a href="#/p/${p.id}">${p.num}. ${esc(p.title)}</a>${p.guided?.length ? ' <span class="badge">Guided</span>' : ''}</td><td><a class="muted" href="${link({ topic: p.topic })}">${esc(topicName(p.topic))}</a></td><td>${diffTag(p.difficulty)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No problems match.</td></tr>'}
+        ${list.map((p) => `<tr data-id="${p.id}"><td>${statusIcon(p.id)}</td><td><a href="#/p/${p.id}">${p.num}. ${esc(p.title)}</a></td><td><a class="muted" href="${link({ topic: p.topic })}">${esc(topicName(p.topic))}</a></td><td>${diffTag(p.difficulty)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No problems match.</td></tr>'}
       </tbody></table></div>`)
     const go = (patch) => { location.hash = link(patch) }
     let t
@@ -362,17 +283,17 @@
     const live = m && Date.now() < m.end
     if (m && (live || !topics.length || m.topics.join(',') === topics.join(','))) {
       const left = Math.max(0, m.end - Date.now())
-      shell('today', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>${live ? 'In progress' : 'Time is up'}</h1>
+      shell('mock', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>${live ? 'In progress' : 'Time is up'}</h1>
         <p class="timer-big" id="mock-left">${fmtClock(left)}</p>
         <p class="muted">Two problems, ${m.minutes} minutes. No hints or solutions until the timer ends. Talk through your approach out loud.</p>
         ${problemRows(m.ids)}
         <div class="row-gap">${live ? '<button class="btn" id="mock-end">End the mock now</button>' : `<span>Solved ${m.ids.filter((id) => st[id] === 'solved').length} of ${m.ids.length}. Read both solution walkthroughs now.</span> <button class="btn" id="mock-clear">Clear</button>`}</div></section>`)
       app.querySelector('#mock-end')?.addEventListener('click', () => { save('lc.mock', { ...m, end: Date.now() }); route() })
-      app.querySelector('#mock-clear')?.addEventListener('click', () => { localStorage.removeItem('lc.mock'); location.hash = '#/' })
+      app.querySelector('#mock-clear')?.addEventListener('click', () => { localStorage.removeItem('lc.mock'); route() })
       return
     }
     const pool = PROBLEMS.filter((p) => (!topics.length || topics.includes(p.topic)) && !p.kind)
-    shell('today', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>2 problems in 30 minutes</h1>
+    shell('mock', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>2 problems in 30 minutes</h1>
       <p>${topics.length ? `From: ${topics.map((k) => esc(topicName(k))).join(', ')}.` : 'From any pattern.'} One Easy or Medium and one Medium or Hard, preferring problems you haven't solved. Hints and solutions stay locked until the timer ends.</p>
       <button class="btn btn-primary" id="mock-start" ${pool.length < 2 ? 'disabled' : ''}>Start the timer</button></section>`)
     app.querySelector('#mock-start').addEventListener('click', () => {
@@ -862,7 +783,7 @@
     const t = TOPIC[p.topic]
     const st = status()
     const n = t.order.map((id) => PROBLEM[id]).find((x) => x.id !== p.id && st[x.id] !== 'solved')
-    return n ? `<a class="btn btn-primary" href="#/p/${n.id}">Next in ${esc(t.name)}: ${esc(n.title)}</a>` : `<a class="btn btn-primary" href="#/learn">Back to the roadmap</a>`
+    return n ? `<a class="btn btn-primary" href="#/p/${n.id}">Next in ${esc(t.name)}: ${esc(n.title)}</a>` : `<a class="btn btn-primary" href="#/">Back to the roadmap</a>`
   }
 
   function caseDetail(p, c) {
@@ -1001,7 +922,7 @@
   }
 
   function pageNotFound() {
-    shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to Today</a></p></section>')
+    shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to Learn</a></p></section>')
   }
 
   // ---------- Router ----------
@@ -1012,8 +933,8 @@
     const parts = path.split('/').filter(Boolean)
     const params = new URLSearchParams(qs || '')
     document.title = 'DS Practice: Learn to code interview problems in Python 3'
-    if (!parts.length || parts[0] === 'today') return pageToday()
-    if (parts[0] === 'plan') return pagePlan()
+    // Old study plan links (#/today, #/plan) land on the roadmap
+    if (!parts.length || parts[0] === 'today' || parts[0] === 'plan') return pageLearn()
     if (parts[0] === 'learn') return parts[1] ? pageLesson(parts[1]) : pageLearn()
     if (parts[0] === 'problems') return pageProblems(params)
     if (parts[0] === 'review') return pageReview()

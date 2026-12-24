@@ -54,25 +54,6 @@ main.full { height: calc(100vh - 50px); display: flex; flex-direction: column; }
 .bar { display: inline-block; width: 70px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; vertical-align: middle; }
 .bar span { display: block; height: 100%; background: var(--green); }
 
-/* Today */
-.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
-.card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-.blocks { margin-top: 12px; }
-.session { font-weight: 700; margin: 14px 0 6px; color: var(--muted); font-size: 13px; }
-.block { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
-.block input { width: 18px; height: 18px; accent-color: var(--green); }
-.block .mins { font-family: var(--mono); font-size: 13px; color: var(--muted); width: 54px; flex-shrink: 0; }
-.block .bl { flex: 1; display: flex; flex-direction: column; }
-.block .bl small { color: var(--muted); }
-.block.done { opacity: .6; } .block.done b { text-decoration: line-through; }
-.plan-settings { display: flex; gap: 16px; align-items: center; margin-top: 14px; flex-wrap: wrap; font-size: 14px; }
-.plan-settings input { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); }
-.prog-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.prog-row { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13.5px; padding: 3px 0; text-decoration: none !important; }
-.prog-row .pn { flex: 1; } .prog-row .pc { color: var(--muted); width: 44px; text-align: right; font-family: var(--mono); font-size: 12px; }
-.next-card h3 { margin: 4px 0; }
-.plan-table tr.on td { background: var(--hl); } .plan-table tr.done td { color: var(--muted); }
-
 /* Learn roadmap */
 .learn-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
 .road-group h2 { margin-top: 28px; }
@@ -287,7 +268,7 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 
 /* Narrow screens: stack everything */
 @media (max-width: 960px) {
-  .today-grid, .lesson-layout { grid-template-columns: 1fr; }
+  .lesson-layout { grid-template-columns: 1fr; }
   .toc { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; }
   .toc a:not(.muted) { border-left: 0; }
   .vz-body { grid-template-columns: 1fr; }
