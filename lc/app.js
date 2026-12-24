@@ -1013,41 +1013,6 @@
   }
   const KIND = { code: 'Coding', data: 'Data', sql: 'SQL', mock: 'Timed' }
   const fmtMin = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`
-  const absUrl = (href) => new URL(href, location.href).href
-
-  // Calendar export: one event per task, back to back from a start time, as an .ics file
-  // (opens in Apple Calendar; Google Calendar imports it from Settings > Import).
-  const calTimes = () => load('lc.week.times', { breakStart: '10:00', schoolStart: '18:00' })
-  function icsFor(mons) {
-    const t = calTimes()
-    const escI = (s) => String(s).replace(/\*\*/g, '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
-    const stamp = (d) => `${iso(d).replace(/-/g, '')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DS Practice//Weekly plan//EN', 'CALSCALE:GREGORIAN']
-    const now = new Date()
-    for (const mon of mons) {
-      const w = weekInfo(mon)
-      for (let i = 0; i < 7; i++) {
-        const day = new Date(mon); day.setDate(day.getDate() + i)
-        const [h, m] = (iso(day) >= SCHOOL_START ? t.schoolStart : t.breakStart).split(':').map(Number)
-        const at = new Date(day); at.setHours(h, m, 0, 0)
-        dayTasks(day, w).forEach((task, j) => {
-          const end = new Date(at.getTime() + task.min * 60000)
-          lines.push('BEGIN:VEVENT', `UID:${iso(day)}-${j}@ds-practice`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(end)}`,
-            `SUMMARY:${escI(`${KIND[task.kind]}: ${task.text}`)}`, `DESCRIPTION:${escI(`${task.how}\n\nOpen: ${absUrl(task.href)}`)}`, `URL:${absUrl(task.href)}`, 'END:VEVENT')
-          at.setTime(end.getTime())
-        })
-      }
-    }
-    lines.push('END:VCALENDAR')
-    return lines.join('\r\n')
-  }
-  function downloadIcs(mons, name) {
-    const blob = new Blob([icsFor(mons)], { type: 'text/calendar' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob); a.download = name
-    document.body.appendChild(a); a.click(); a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-  }
 
   function pageWeek(offset) {
     const today = new Date(); today.setHours(12, 0, 0, 0)
@@ -1064,7 +1029,6 @@
     const weekMin = days.reduce((a, _, i) => a + tasks(i).reduce((b, t) => b + t.min, 0), 0)
     const range = `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
     const noteKey = `lc.notes.${iso(sd)}`
-    const times = calTimes()
     shell('week', `<section class="wk">
       <div class="wk-head"><div><div class="eyebrow">${offset ? (offset > 0 ? `${offset === 1 ? 'Next week' : `In ${offset} weeks`}` : 'Past week') : 'This week'}</div><h1>${esc(range)}</h1>
         <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
@@ -1073,8 +1037,7 @@
         <ol><li>Each day has 1 to 3 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
         <li>Tick the box when a block is done. Ran out of time? Move it to tomorrow; don't double up.</li>
         <li>Take notes in the <b>Notes</b> box below (saved on this computer) or on paper. Note time is already inside each block.</li>
-        <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li>
-        <li>Put the plan in your calendar with the buttons at the bottom.</li></ol></details>
+        <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li></ol></details>
       <div class="wk-strip">${days.map((d, i) => {
         const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
         return `<a href="#/week?w=${offset || 0}&day=${i}" class="wk-day ${i === sel ? 'sel' : ''} ${td ? 'today' : ''} ${n && c === n ? 'done' : ''}"><b>${names[i]}</b><span>${d.getDate()}</span><i>${!n ? '&ndash;' : c === n ? '&#10003;' : `${c}/${n}`}</i></a>` }).join('')}</div>
@@ -1088,22 +1051,10 @@
         ${list.length ? `<div class="wk-notes"><label for="wk-notes"><b>Notes</b> <span class="muted small">for ${esc(sd.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}, saved automatically</span></label>
           <textarea id="wk-notes" rows="5" placeholder="Key ideas in your own words, the signal for each pattern, and every mistake you made.">${esc(load(noteKey, ''))}</textarea></div>` : ''}
       </div>
-      <div class="card wk-cal"><h3>Add the plan to your calendar</h3>
-        <p class="muted small">Downloads an .ics file: each block becomes an event with the steps and the link inside. Double-click it to add to Apple Calendar, or in Google Calendar use Settings &gt; Import &amp; export &gt; Import.</p>
-        <div class="wk-cal-row"><label>Break days start at <input type="time" id="t-break" value="${esc(times.breakStart)}"></label>
-          <label>School days (from Jan 13) start at <input type="time" id="t-school" value="${esc(times.schoolStart)}"></label></div>
-        <div class="wk-cal-row"><button class="btn btn-primary" id="cal-this">Download ${offset ? 'this' : 'this'} week</button><button class="btn" id="cal-next">Download the next week</button><button class="btn" id="cal-both">Download both</button></div>
-      </div>
       </section>`)
     app.querySelectorAll('.wk-task input').forEach((b) => b.addEventListener('change', () => { st[b.dataset.id] = b.checked; save(skey, st); route() }))
     const notes = app.querySelector('#wk-notes')
     if (notes) notes.addEventListener('input', () => save(noteKey, notes.value))
-    const saveTimes = () => save('lc.week.times', { breakStart: app.querySelector('#t-break').value || '10:00', schoolStart: app.querySelector('#t-school').value || '18:00' })
-    app.querySelectorAll('#t-break, #t-school').forEach((i) => i.addEventListener('change', saveTimes))
-    const next = new Date(mon); next.setDate(next.getDate() + 7)
-    app.querySelector('#cal-this').addEventListener('click', () => { saveTimes(); downloadIcs([mon], `ds-practice-${iso(mon)}.ics`) })
-    app.querySelector('#cal-next').addEventListener('click', () => { saveTimes(); downloadIcs([next], `ds-practice-${iso(next)}.ics`) })
-    app.querySelector('#cal-both').addEventListener('click', () => { saveTimes(); downloadIcs([mon, next], `ds-practice-${iso(mon)}-2wk.ics`) })
   }
 
   // ---------- Router ----------

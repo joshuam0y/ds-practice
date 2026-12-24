@@ -368,9 +368,6 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .wk-help { padding: 14px 18px; }
 .wk-notes { margin-top: 14px; display: grid; gap: 6px; }
 .wk-notes textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--panel2); color: var(--text); font: 14px/1.5 var(--sans); resize: vertical; }
-.wk-cal h3 { margin: 0 0 4px; }
-.wk-cal-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 10px; font-size: 14px; }
-.wk-cal-row input { margin-left: 6px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); }
 @media (max-width: 600px) { .wk-how { margin-left: 4px; } }
 
 /* SQL playground */
