@@ -14,7 +14,16 @@
 4. Every section has enough questions to fill a test.
 5. Question generators (generators.js): runs tools/check_generators.mjs with Node, which builds hundreds
    of questions from every template and re-derives each answer independently.
-It also rejects em dashes and en dashes anywhere in the bank.
+7. Coding practice site (lc/data/*.js, built by tools/lc_build.py from lc_src/topics/*.py): every problem has
+   all required fields (statement, examples, constraints, hints, Learn walkthrough, guided steps, solution,
+   line-by-line walkthrough, at least 8 hidden tests), ids are unique, the reference solution passes every
+   example and hidden test through the same judge the browser uses (LC_HARNESS in lc/judge.js), the brute force
+   (when there is one) agrees, and the starter code fails at least one test. Every topic in tools/lc_build.py
+   is loaded by index.html, and the lesson visualizers have frames.
+It also rejects em dashes and en dashes anywhere in the bank and in the coding practice site.
+
+Usage: python3 verify.py          everything
+       python3 verify.py --lc     only the coding practice site (fast)
 
 Exits with status 1 if anything is wrong.
 """
@@ -580,7 +589,109 @@ def _importable(module):
         return False
 
 
+LC_PROBLEM_FIELDS = ["id", "title", "difficulty", "tags", "statement", "examples", "constraints", "hints", "solution",
+                     "walkthrough", "approach", "complexity", "tests", "learn", "guided", "starter", "topic"]
+LC_LEARN_FIELDS = ["restate", "brute", "insight", "trace", "chunks"]
+LC_MIN_HIDDEN = 8
+
+
+def check_lc():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import lc_build
+    harness = lc_build.load_harness()
+    judge = harness["judge"]
+    prefix = "window.LC_DATA = (window.LC_DATA || []).concat("
+    index_html = (ROOT / "index.html").read_text()
+    topics = []
+    for key, _, _ in lc_build.TOPICS:
+        path = ROOT / "lc" / "data" / f"{key}.js"
+        if not path.exists():
+            problem(f"lc/{key}", "built data file is missing (run python3 tools/lc_build.py)")
+            continue
+        if f"lc/data/{key}.js" not in index_html:
+            problem(f"lc/{key}", "index.html does not load this topic")
+        raw = path.read_text().strip()
+        if not raw.startswith(prefix):
+            problem(f"lc/{key}", "unexpected file format")
+            continue
+        topics += json.loads(raw[len(prefix):].rstrip(";").rstrip()[:-1])
+    for f in [ROOT / "index.html", ROOT / "assessment.html"] + sorted((ROOT / "lc").glob("*.js")) + sorted((ROOT / "lc").glob("*.css")) + sorted((ROOT / "lc" / "data").glob("*.js")):
+        txt = f.read_text()
+        for ch, name in BAD_DASHES.items():
+            if ch in txt:
+                problem(str(f.relative_to(ROOT)), f"contains an {name}")
+
+    seen = set()
+    total_tests = 0
+    print(f"  {'Topic':<34}{'Problems':>9}{'Easy':>6}{'Med':>6}{'Hard':>6}{'Tests':>8}  Visuals")
+    for t in topics:
+        where_t = f"lc/{t['key']}"
+        lesson = t.get("lesson") or {}
+        for i, v in enumerate(lesson.get("visuals", [])):
+            if not v.get("frames"):
+                problem(where_t, f"visual {i} has no frames")
+        if t.get("group") == "Patterns":
+            for f in ("signals", "idea", "template", "complexity", "interview", "mistakes"):
+                if not lesson.get(f):
+                    problem(where_t, f"lesson is missing {f}")
+            if not lesson.get("visuals"):
+                problem(where_t, "lesson has no visualizer")
+        n_tests = 0
+        for p in t["problems"]:
+            where = f"{where_t}/{p.get('id')}"
+            missing = [f for f in LC_PROBLEM_FIELDS if not p.get(f)]
+            if missing:
+                problem(where, f"missing {', '.join(missing)}")
+                continue
+            if p["id"] in seen:
+                problem(where, "duplicate id")
+            seen.add(p["id"])
+            if p["difficulty"] not in ("Easy", "Medium", "Hard"):
+                problem(where, "bad difficulty")
+            if len(p["tests"]) < LC_MIN_HIDDEN:
+                problem(where, f"only {len(p['tests'])} hidden tests")
+            if [f for f in LC_LEARN_FIELDS if not p["learn"].get(f)]:
+                problem(where, "Learn walkthrough is incomplete")
+            if not {"mcq", "fill"} <= {g.get("kind") for g in p["guided"]}:
+                problem(where, "guided mode needs a multiple choice and a fill-in step")
+            slim = json.dumps({k: p.get(k) for k in ("fn", "params", "ret", "design", "adapter", "checker", "compare", "inplace")})
+            cases = [(e["args"], e["expected"]) for e in p["examples"]] + [(c["args"], c["expected"]) for c in p["tests"]]
+            n_tests += len(cases)
+            starter_failed = False
+            for args, expected in cases:
+                a, e = json.dumps(args), json.dumps(expected)
+                r = json.loads(judge(p["solution"], slim, a, e))
+                if not r["pass"]:
+                    problem(where, f"reference fails on {a[:120]}: {r.get('error') or r.get('gotText')}")
+                    break
+                if p.get("brute"):
+                    b = json.loads(judge(p["brute"], slim, a, e))
+                    if not b["pass"]:
+                        problem(where, f"brute force disagrees on {a[:120]}")
+                        break
+                if not starter_failed:
+                    st = json.loads(judge(p["starter"], slim, a, e))
+                    starter_failed = not st["pass"]
+            if not starter_failed:
+                problem(where, "the starter code passes every test, so the tests check nothing")
+        total_tests += n_tests
+        d = [sum(p.get("difficulty") == x for p in t["problems"]) for x in ("Easy", "Medium", "Hard")]
+        print(f"  {t['name']:<34}{len(t['problems']):>9}{d[0]:>6}{d[1]:>6}{d[2]:>6}{n_tests:>8}  {len(lesson.get('visuals', []))}")
+    print(f"  {'Total':<34}{len(seen):>9}{'':>18}{total_tests:>8}")
+
+
 def main():
+    if "--lc" in sys.argv:
+        print("Coding practice site: lessons and problems")
+        check_lc()
+        print()
+        if problems:
+            print(f"FAILED: {len(problems)} problem(s)")
+            for p in problems[:80]:
+                print(f"  - {p}")
+            sys.exit(1)
+        print("ALL CHECKS PASSED")
+        return
     bank = load_bank()
     check_structure(bank)
     check_difficulty(bank)
@@ -663,6 +774,11 @@ def main():
     print("=" * 70)
     if node:
         check_generated_code(node, run_tests)
+
+    print("\n" + "=" * 70)
+    print("7. Coding practice site: lessons and problems (reference, brute force and starter run on every test)")
+    print("=" * 70)
+    check_lc()
 
     print()
     if problems:

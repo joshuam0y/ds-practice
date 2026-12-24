@@ -1,9 +1,49 @@
 # DS Practice
 
-A timed practice test for a Data Science Intern HackerRank assessment: 14 questions in 75 minutes across SQL,
-statistics, Python and applied math. It runs entirely in the browser.
+A site for learning coding interview problems in Python 3, LeetCode style, plus the original timed data science
+assessment. Everything runs in the browser: no backend, no build step to serve it.
 
 **Live:** https://joshuam0y.github.io/ds-practice/
+
+## Coding practice (the main site, index.html)
+
+- **Today:** a study plan. Break phase (from the start date through Jan 12, 2027) is about 90 minutes a day in two
+  sessions; from Jan 13 it is 45 minutes a day, 7 days a week (Mon/Tue new topic, Wed/Thu practice, Fri a harder
+  problem, Sat a 30 minute timed mock, Sun light review). The start date is editable and blocks can be checked off.
+- **Learn:** a roadmap from Foundations (how to solve any problem, Python fundamentals with tiny exercises, Big-O,
+  the Python 3 toolkit, recursion, bridge problems) through every pattern (arrays and hashing, two pointers,
+  sliding window, stack, binary search, linked list, trees, tries, heaps, backtracking, graphs, advanced graphs,
+  1-D and 2-D DP, greedy, intervals, math and geometry, bit manipulation). Each lesson has the signals that point to
+  the pattern, the core idea, a commented Python 3 template, a worked example, step-through visualizers with a trace
+  table, complexity, how to explain it in an interview, common mistakes, a quiz, and its problems from easy to hard.
+- **Problems:** list with search and filters (topic, difficulty, status, tag). Each problem page has a
+  "Learn this problem" walkthrough (plain restatement, brute force and why it is slow, the key insight, a trace,
+  the solution built up in chunks), guided mode (small questions and fill-in-the-blank code), progressive hints,
+  a revealable solution with a line-by-line walkthrough, and a code editor with Run (examples and your own cases)
+  and Submit (every hidden test). Failed submissions show the failing test, what it checks, and a targeted tip.
+  After solving, "explain it back" asks for the trick and the complexity and compares with the reference.
+- **Review:** problems you attempted but have not solved, ones you solved after opening the solution, and recent
+  ones to redo as warm-ups.
+- **Data science track:** the SQL and pandas coding questions from the assessment bank, with the same SQL runner.
+- Problems are written from scratch: original statements, titles, examples and tests (no LeetCode text or data).
+
+### How it is built
+
+| Path | What it is |
+|---|---|
+| `index.html` | The coding practice site |
+| `lc/app.js`, `lc/lc.css` | Pages, editor, Run and Submit |
+| `lc/judge.js` | Runs Python 3 answers in Pyodide in a worker; holds the judge (`LC_HARNESS`) that verify.py reuses |
+| `lc/visual.js`, `lc/md.js`, `lc/plan.js` | Visualizer, Markdown, study plan |
+| `lc_src/topics/*.py` | Source of every lesson and problem (format in the docstring of `tools/lc_build.py`) |
+| `tools/lc_build.py` | Builds `lc/data/*.js`: runs every reference solution to compute expected outputs and checks the brute force |
+| `lc/data/*.js` | Built data (commit it; the site loads it directly) |
+
+After editing a topic: `python3 tools/lc_build.py <topic>` then `python3 verify.py --lc`.
+
+## Assessment mode (assessment.html)
+
+The original timed practice test for a Data Science Intern HackerRank assessment, unchanged:
 
 ## What it does
 
@@ -74,7 +114,8 @@ statistics, Python and applied math. It runs entirely in the browser.
 
 ## Running locally
 
-Open `index.html` in a browser, or serve the folder: `python3 -m http.server 8000`.
+Serve the folder and open it: `python3 -m http.server 8000`, then http://localhost:8000/ (the Python judge runs in a
+web worker, which needs a server rather than a file:// URL).
 
 ## Checking the question bank
 
@@ -82,7 +123,7 @@ Open `index.html` in a browser, or serve the folder: `python3 -m http.server 800
 python3 verify.py
 ```
 
-It runs every SQL reference solution in sqlite3 and prints the output, runs every Python reference solution and
+It also checks every coding practice problem (section 7; `python3 verify.py --lc` runs only that part). It runs every SQL reference solution in sqlite3 and prints the output, runs every Python reference solution and
 starter stub against the sample tests, recomputes numeric multiple choice answers, and checks structure and section
 sizes. Run it after any change to `questions/`.
 

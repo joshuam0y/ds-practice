@@ -1,0 +1,1036 @@
+'use strict'
+// Coding practice app: Today (study plan), Learn (roadmap and lessons), Problems (list with filters),
+// problem pages (statement, guided mode, hints, solution, editor, Run and Submit), Review and timed mocks.
+// Everything is saved in localStorage. Pages are chosen by the URL hash, like #/p/<problem id>.
+
+;(() => {
+  const { esc, md, inline, load, save } = LC
+  const app = document.getElementById('app')
+  const DIFFS = ['Easy', 'Medium', 'Hard']
+
+  // ---------- Data ----------
+
+  const TOPICS = (window.LC_DATA || []).map((t) => ({ ...t }))
+  const BANK = window.BANK || []
+  // The data science track reuses the SQL and pandas coding questions from the assessment bank
+  const DS_TRACKS = [
+    { key: 'sql', name: 'SQL', group: 'Data Science', section: 'sqlint', kind: 'sql' },
+    { key: 'pandas', name: 'pandas', group: 'Data Science', section: 'pandas', kind: 'pandas' },
+  ]
+  for (const tr of DS_TRACKS) {
+    const items = BANK.filter((q) => q.section === tr.section && (q.type === 'sql' || q.type === 'python'))
+    const order = DIFFS.flatMap((d) => items.filter((q) => q.difficulty === d)).concat(items.filter((q) => !DIFFS.includes(q.difficulty)))
+    TOPICS.push({
+      key: tr.key, name: tr.name, group: tr.group, lesson: null,
+      problems: order.map((q) => ({ id: `${tr.key}-${q.id}`, title: q.title, difficulty: DIFFS.includes(q.difficulty) ? q.difficulty : 'Medium',
+        tags: [q.topic].filter(Boolean), kind: tr.kind, q })),
+    })
+  }
+  const TOPIC = Object.fromEntries(TOPICS.map((t) => [t.key, t]))
+  const PROBLEMS = []
+  const PROBLEM = {}
+  for (const t of TOPICS) {
+    const byId = Object.fromEntries(t.problems.map((p) => [p.id, p]))
+    const order = t.lesson?.order?.filter((id) => byId[id]) || t.problems.map((p) => p.id)
+    t.order = order
+    for (const id of order) {
+      const p = byId[id]
+      p.topic = t.key
+      p.num = PROBLEMS.length + 1
+      PROBLEMS.push(p)
+      PROBLEM[p.id] = p
+    }
+  }
+  const GROUPS = ['Foundations', 'Patterns', 'Data Science']
+  const topicName = (k) => TOPIC[k]?.name || k
+
+  // ---------- Saved progress ----------
+
+  const status = () => load('lc.status', {})
+  const setStatus = (id, s) => { const all = status(); if (all[id] === 'solved' && s !== 'solved') return; all[id] = s; save('lc.status', all) }
+  const lessonsDone = () => load('lc.lessons', {})
+  const revealed = () => load('lc.revealed', {})
+  function noteSolved(id) {
+    const recent = load('lc.recent', []).filter((r) => r.id !== id)
+    recent.unshift({ id, date: LC.fmtDate(new Date()) })
+    save('lc.recent', recent.slice(0, 60))
+  }
+  function topicProgress(t) {
+    const st = status()
+    const solved = t.problems.filter((p) => st[p.id] === 'solved').length
+    return { solved, total: t.problems.length, lesson: !!lessonsDone()[t.key] }
+  }
+
+  // Next problem to do: first unsolved in roadmap order within the topics (null = any topic)
+  function nextProblem(topics, opts = {}) {
+    const st = status()
+    const pool = PROBLEMS.filter((p) => (!topics || topics.includes(p.topic)) && st[p.id] !== 'solved')
+    let pick = pool.find((p) => (opts.guided ? p.guided?.length : true) && (opts.hard ? p.difficulty !== 'Easy' : true))
+    pick = pick || pool[0]
+    return pick ? `#/p/${pick.id}` : (topics ? `#/learn/${topics[0]}` : '#/problems')
+  }
+  function warmupLink() {
+    const today = LC.fmtDate(new Date())
+    const r = load('lc.recent', []).find((x) => x.date !== today && PROBLEM[x.id]) || load('lc.recent', []).find((x) => PROBLEM[x.id])
+    return r ? `#/p/${r.id}` : nextProblem(null)
+  }
+  // Suggests what to learn next: the first topic in roadmap order whose lesson isn't done or that is under half solved
+  function suggestion() {
+    for (const t of TOPICS) {
+      if (t.group === 'Data Science') continue
+      const pr = topicProgress(t)
+      if (t.lesson && !pr.lesson) return { topic: t, why: 'Lesson not finished yet', link: `#/learn/${t.key}`, action: 'Read the lesson' }
+      if (pr.total && pr.solved < Math.ceil(pr.total / 2)) return { topic: t, why: `${pr.solved} of ${pr.total} problems solved`, link: nextProblem([t.key]), action: 'Solve the next problem' }
+    }
+    return null
+  }
+
+  // ---------- Shell ----------
+
+  function theme() { return document.documentElement.dataset.theme }
+  function toggleTheme() {
+    const next = theme() === 'dark' ? 'light' : 'dark'
+    document.documentElement.dataset.theme = next
+    save('dsp.theme', next)
+    if (LC.editor?.cm) LC.editor.cm.setOption('theme', next === 'dark' ? 'material-darker' : 'default')
+  }
+
+  function shell(active, body, opts = {}) {
+    const st = status()
+    const solved = PROBLEMS.filter((p) => st[p.id] === 'solved').length
+    const nav = [['today', '#/', 'Today'], ['learn', '#/learn', 'Learn'], ['problems', '#/problems', 'Problems'], ['review', '#/review', 'Review']]
+    app.innerHTML = `<header class="top">
+      <a class="brand" href="#/"><span class="logo">{ }</span> DS Practice</a>
+      <nav>${nav.map(([k, h, n]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${n}</a>`).join('')}
+        <a href="assessment.html" class="muted-link" title="The original timed HackerRank-style data science assessment">Assessment mode</a></nav>
+      <div class="top-right"><span class="solved-pill" title="Problems solved">${solved} / ${PROBLEMS.length} solved</span>
+        <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">${theme() === 'dark' ? '&#9788;' : '&#9790;'}</button></div>
+    </header>
+    <main class="${opts.full ? 'full' : 'page'}">${body}</main>`
+    app.querySelector('#theme').addEventListener('click', () => { toggleTheme(); route() })
+  }
+
+  const diffTag = (d) => `<span class="diff ${String(d).toLowerCase()}">${esc(d)}</span>`
+  const statusIcon = (id) => {
+    const s = status()[id]
+    return s === 'solved' ? '<span class="st solved" title="Solved">&#10003;</span>' : s === 'attempted' ? '<span class="st tried" title="Attempted">&#9679;</span>' : '<span class="st"></span>'
+  }
+  const bar = (a, b) => `<span class="bar"><span style="width:${b ? Math.round((100 * a) / b) : 0}%"></span></span>`
+
+  // ---------- Today ----------
+
+  function planHelpers() { return { topicName, warmup: warmupLink, nextProblem } }
+
+  function pageToday() {
+    const today = LC.fmtDate(new Date())
+    const s = LC.plan.settings()
+    let day = LC.plan.dayFor(today, planHelpers())
+    // Before the start date, preview day 1 so there is always something to do
+    if (day.phase === 'before') {
+      const first = LC.plan.dayFor(s.start, planHelpers())
+      day = { ...first, phase: `Preview: your plan starts ${s.start}`, title: `Day 1: ${first.title}` }
+    }
+    const checks = s.checks?.[today] || {}
+    const sug = suggestion()
+    let lastSession = null
+    const blocks = day.blocks.map((b, i) => {
+      const head = b.session && b.session !== lastSession ? `<div class="session">${esc(b.session)}</div>` : ''
+      lastSession = b.session
+      return `${head}<label class="block ${checks[i] ? 'done' : ''}"><input type="checkbox" data-block="${i}" ${checks[i] ? 'checked' : ''}>
+        <span class="mins">${b.min} min</span><span class="bl"><b>${esc(b.label)}</b><small>${esc(b.detail)}</small></span>
+        ${b.link ? `<a class="btn" href="${b.link}">Open</a>` : ''}</label>`
+    }).join('')
+    const total = day.blocks.reduce((n, b) => n + b.min, 0)
+    const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+    const patterns = TOPICS.filter((t) => t.group !== 'Data Science')
+    shell('today', `
+      <div class="today-grid">
+        <section class="card plan-card">
+          <div class="card-head"><div><div class="eyebrow">${esc(dateLabel)} &middot; ${esc(day.phase || '')}</div><h1>${esc(day.title)}</h1></div>
+            ${total ? `<span class="pill">${total} min</span>` : ''}</div>
+          ${day.blocks.length ? `<div class="blocks">${blocks}</div>` : `<p class="muted">Your plan starts on ${esc(s.start)}. Change the start date below to begin today.</p>`}
+          <div class="plan-settings"><label>Plan start date <input type="date" id="plan-start" value="${esc(s.start || LC.plan.DEFAULT_START)}"></label>
+            <a href="#/plan">See the whole plan</a></div>
+        </section>
+        <aside class="side">
+          ${sug ? `<section class="card next-card"><div class="eyebrow">Suggested next</div><h3>${esc(sug.topic.name)}</h3><p class="muted">${esc(sug.why)}</p><a class="btn btn-primary" href="${sug.link}">${esc(sug.action)}</a></section>` : ''}
+          <section class="card"><div class="eyebrow">Progress by pattern</div>
+            <div class="prog-list">${patterns.map((t) => { const p = topicProgress(t); return `<a href="#/learn/${t.key}" class="prog-row"><span class="pn">${p.lesson ? '&#10003; ' : ''}${esc(t.name)}</span>${bar(p.solved, p.total)}<span class="pc">${p.solved}/${p.total}</span></a>` }).join('')}</div>
+          </section>
+        </aside>
+      </div>`)
+    app.querySelectorAll('[data-block]').forEach((cb) => cb.addEventListener('change', () => {
+      const st = LC.plan.settings()
+      st.checks = st.checks || {}
+      st.checks[today] = { ...(st.checks[today] || {}), [cb.dataset.block]: cb.checked }
+      LC.plan.saveSettings(st)
+      cb.closest('.block').classList.toggle('done', cb.checked)
+    }))
+    app.querySelector('#plan-start').addEventListener('change', (e) => {
+      const st = LC.plan.settings()
+      if (e.target.value) { st.start = e.target.value; LC.plan.saveSettings(st); route() }
+    })
+  }
+
+  function pagePlan() {
+    const s = LC.plan.settings()
+    const start = LC.parseDate(s.start || LC.plan.DEFAULT_START)
+    const today = LC.fmtDate(new Date())
+    const rows = []
+    for (let i = 0; i < 77; i++) {
+      const d = LC.addDays(start, i)
+      const ds = LC.fmtDate(d)
+      const day = LC.plan.dayFor(ds, planHelpers())
+      const checks = s.checks?.[ds] || {}
+      const done = day.blocks.length && day.blocks.every((_, j) => checks[j])
+      const mins = day.blocks.reduce((n, b) => n + b.min, 0)
+      rows.push(`<tr class="${ds === today ? 'on' : ''} ${done ? 'done' : ''}"><td>${LC.plan.DAY_NAMES[d.getDay()].slice(0, 3)} ${ds.slice(5)}</td><td>${esc(day.phase || '')}</td><td>${esc(day.title)}</td><td>${mins} min</td><td>${done ? '&#10003;' : ''}</td></tr>`)
+    }
+    shell('today', `<section class="card"><h1>Study plan</h1>
+      <p class="muted">Break phase until Jan 12, 2027: about 90 minutes a day (morning: lesson and guided problems; afternoon: solo practice and review). From Jan 13: 45 minutes a day, 7 days a week. Mon and Tue new topic, Wed and Thu practice, Fri a harder problem, Sat a 30 minute timed mock, Sun light review with no new topic. Topics follow the Learn roadmap. Change the start date on the Today page.</p>
+      <div class="md-table plan-table"><table><thead><tr><th>Day</th><th>Phase</th><th>Focus</th><th>Time</th><th>Done</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`)
+  }
+
+  // ---------- Learn ----------
+
+  function pageLearn() {
+    const groups = GROUPS.map((g) => {
+      const ts = TOPICS.filter((t) => t.group === g)
+      if (!ts.length) return ''
+      return `<section class="road-group"><h2>${esc(g)}</h2>
+        ${g === 'Data Science' ? '<p class="muted">SQL and pandas coding questions from the data science assessment bank. The full timed assessment is under <a href="assessment.html">Assessment mode</a>.</p>' : ''}
+        <div class="road">${ts.map((t, i) => {
+          const p = topicProgress(t)
+          const href = t.lesson ? `#/learn/${t.key}` : `#/problems?topic=${t.key}`
+          return `<a class="road-node ${p.lesson ? 'lesson-done' : ''} ${p.total && p.solved === p.total ? 'complete' : ''}" href="${href}">
+            <span class="road-num">${g === 'Data Science' ? '' : TOPICS.filter((x) => x.group !== 'Data Science').indexOf(t) + 1}</span>
+            <span class="road-body"><b>${esc(t.name)}</b><small>${esc(t.lesson?.summary || `${p.total} problems`)}</small>
+            <span class="road-meta">${t.lesson ? (p.lesson ? '<span class="ok">Lesson done</span>' : 'Lesson') : ''}${p.total ? ` &middot; ${p.solved}/${p.total} solved ${bar(p.solved, p.total)}` : ''}</span></span></a>`
+        }).join('')}</div></section>`
+    }).join('')
+    const sug = suggestion()
+    shell('learn', `<div class="learn-head"><div><h1>Learn</h1><p class="muted">Work top to bottom. Each pattern has a lesson (signals, core idea, template, a step-through visualizer, a worked example, mistakes and a quiz), then problems from Easy to Hard. The first problems of each pattern have a guided mode.</p></div>
+      ${sug ? `<a class="btn btn-primary" href="${sug.link}">Next: ${esc(sug.topic.name)}</a>` : ''}</div>${groups}`)
+  }
+
+  function quizHtml(quiz, prefix) {
+    return quiz.map((q, i) => `<div class="quiz" data-quiz="${prefix}${i}"><div class="quiz-q">${md(q.q)}</div>
+      <div class="quiz-opts">${q.options.map((o, j) => `<button class="opt" data-q="${i}" data-o="${j}">${inline(o)}</button>`).join('')}</div>
+      <div class="quiz-exp" hidden></div></div>`).join('')
+  }
+  function wireQuiz(root, quiz) {
+    root.querySelectorAll('.quiz .opt').forEach((b) => b.addEventListener('click', () => {
+      const q = quiz[+b.dataset.q]
+      const box = b.closest('.quiz')
+      const right = +b.dataset.o === q.answer
+      box.querySelectorAll('.opt').forEach((x) => x.classList.remove('right', 'wrong'))
+      b.classList.add(right ? 'right' : 'wrong')
+      if (!right) box.querySelectorAll('.opt')[q.answer].classList.add('answer-hint')
+      const exp = box.querySelector('.quiz-exp')
+      exp.hidden = false
+      exp.innerHTML = `<b>${right ? 'Correct.' : 'Not quite.'}</b> ${md(q.explain || '')}`
+    }))
+  }
+
+  function problemRows(ids) {
+    return `<div class="plist">${ids.map((id) => PROBLEM[id]).filter(Boolean).map((p) => `<a class="prow" href="#/p/${p.id}">${statusIcon(p.id)}<span class="pnum">${p.num}.</span><span class="ptitle">${esc(p.title)}${p.guided?.length ? ' <span class="badge">Guided</span>' : ''}${p.concept ? ` <span class="badge soft">${esc(p.concept)}</span>` : ''}</span>${diffTag(p.difficulty)}</a>`).join('')}</div>`
+  }
+
+  function pageLesson(key) {
+    const t = TOPIC[key]
+    if (!t) return pageNotFound()
+    if (!t.lesson) { location.hash = `#/problems?topic=${key}`; return }
+    const L = t.lesson
+    const visuals = L.visuals || []
+    const usedVisual = new Set()
+    const vis = (i) => { if (i === null || i === undefined || !visuals[i]) return ''; usedVisual.add(i); return `<div class="visual" data-visual="${i}"></div>` }
+    const sec = (id, title, html) => (html ? `<section class="lesson-sec" id="sec-${id}"><h2>${esc(title)}</h2>${html}</section>` : '')
+    const parts = []
+    if (L.signals?.length) parts.push(['signals', 'When to use it', `<p class="muted">Signals in a problem statement that point to this pattern:</p><ul class="signals">${L.signals.map((s) => `<li>${inline(s)}</li>`).join('')}</ul>`])
+    if (L.idea) parts.push(['idea', 'The core idea', md(L.idea)])
+    for (const [i, s] of (L.sections || []).entries()) parts.push([`s${i}`, s.heading, md(s.body) + vis(s.visual)])
+    if (L.template) parts.push(['template', 'Python 3 template', LC.codeBlock(L.template, 'python', { numbers: true })])
+    if (L.example) parts.push(['example', `Worked example: ${L.example.title || ''}`, md(L.example.problem) + md(L.example.walkthrough) + vis(L.example.visual)])
+    const rest = visuals.map((_, i) => i).filter((i) => !usedVisual.has(i))
+    // Visuals not placed above get their own section (computed after the others are placed)
+    const visSecIndex = parts.length
+    if (L.complexity) parts.push(['complexity', 'Time and space', md(L.complexity)])
+    if (L.interview) parts.push(['interview', 'Explaining it in an interview', md(L.interview)])
+    if (L.mistakes?.length) parts.push(['mistakes', 'Common mistakes', `<ul class="mistakes">${L.mistakes.map((m) => `<li>${inline(m)}</li>`).join('')}</ul>`])
+    if (L.quiz?.length) parts.push(['quiz', 'Quick check', quizHtml(L.quiz, 'q')])
+    const remaining = rest.filter((i) => !usedVisual.has(i))
+    if (remaining.length) parts.splice(visSecIndex, 0, ['visuals', 'Step through it', remaining.map((i) => vis(i)).join('')])
+    if (t.order.length) parts.push(['practice', 'Practice problems (easiest first)', problemRows(t.order)])
+    const pr = topicProgress(t)
+    const idx = TOPICS.indexOf(t)
+    const next = TOPICS.slice(idx + 1).find((x) => x.lesson)
+    const prev = TOPICS.slice(0, idx).reverse().find((x) => x.lesson)
+    shell('learn', `<div class="lesson-layout">
+      <nav class="toc"><a href="#/learn" class="muted">&larr; Roadmap</a><div class="toc-title">${esc(t.name)}</div>
+        ${parts.map(([id, title]) => `<a href="javascript:void 0" data-sec="${id}">${esc(title)}</a>`).join('')}</nav>
+      <article class="lesson">
+        <div class="eyebrow">${esc(t.group)} lesson</div><h1>${esc(L.title || t.name)}</h1>
+        <p class="lead">${inline(L.summary)}</p>
+        ${parts.map(([id, title, html]) => sec(id, title, html)).join('')}
+        <div class="lesson-foot">
+          <button class="btn ${pr.lesson ? '' : 'btn-primary'}" id="lesson-done">${pr.lesson ? '&#10003; Lesson done (click to undo)' : 'Mark lesson as done'}</button>
+          ${t.order.length ? `<a class="btn" href="${nextProblem([t.key], { guided: true })}">Start practicing</a>` : ''}
+          <span class="grow"></span>
+          ${prev ? `<a href="#/learn/${prev.key}">&larr; ${esc(prev.name)}</a>` : ''}
+          ${next ? `<a href="#/learn/${next.key}">${esc(next.name)} &rarr;</a>` : ''}
+        </div>
+      </article></div>`)
+    app.querySelectorAll('[data-visual]').forEach((el) => LC.mountVisual(el, visuals[+el.dataset.visual]))
+    if (L.quiz) wireQuiz(app, L.quiz)
+    app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
+    app.querySelector('#lesson-done').addEventListener('click', () => {
+      const all = lessonsDone()
+      if (all[key]) delete all[key]; else all[key] = true
+      save('lc.lessons', all)
+      route()
+    })
+    if (pendingAnchor) { document.getElementById(`sec-${pendingAnchor}`)?.scrollIntoView(); pendingAnchor = null } else window.scrollTo(0, 0)
+  }
+
+  // ---------- Problems list ----------
+
+  function pageProblems(params) {
+    const f = { topic: params.get('topic') || '', diff: params.get('diff') || '', status: params.get('status') || '', q: params.get('q') || '', tag: params.get('tag') || '' }
+    const st = status()
+    const tags = [...new Set(PROBLEMS.flatMap((p) => p.tags || []))].sort((a, b) => a.localeCompare(b))
+    const list = PROBLEMS.filter((p) => (!f.topic || p.topic === f.topic) && (!f.diff || p.difficulty === f.diff) && (!f.tag || (p.tags || []).includes(f.tag))
+      && (!f.status || (f.status === 'todo' ? !st[p.id] : st[p.id] === f.status))
+      && (!f.q || `${p.num} ${p.title} ${(p.tags || []).join(' ')} ${topicName(p.topic)}`.toLowerCase().includes(f.q.toLowerCase())))
+    const counts = DIFFS.map((d) => { const all = PROBLEMS.filter((p) => p.difficulty === d); return [d, all.filter((p) => st[p.id] === 'solved').length, all.length] })
+    const link = (patch) => { const n = { ...f, ...patch }; const qs = Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'); return `#/problems${qs ? `?${qs}` : ''}` }
+    shell('problems', `
+      <div class="stats-row">${counts.map(([d, a, b]) => `<div class="stat ${d.toLowerCase()}"><span>${d}</span><b>${a}<small>/${b}</small></b>${bar(a, b)}</div>`).join('')}
+        <div class="stat"><span>Total</span><b>${counts.reduce((n, c) => n + c[1], 0)}<small>/${PROBLEMS.length}</small></b></div></div>
+      <div class="chips">${['', ...TOPICS.map((t) => t.key)].map((k) => `<a class="chip ${f.topic === k ? 'on' : ''}" href="${link({ topic: k })}">${k ? esc(topicName(k)) : 'All topics'} <small>${k ? TOPIC[k].problems.length : PROBLEMS.length}</small></a>`).join('')}</div>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search problems" value="${esc(f.q)}">
+        <select id="diff"><option value="">Difficulty</option>${DIFFS.map((d) => `<option ${f.diff === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
+        <select id="status"><option value="">Status</option>${[['todo', 'Todo'], ['solved', 'Solved'], ['attempted', 'Attempted']].map(([v, n]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <select id="tag"><option value="">Tags</option>${tags.map((t) => `<option ${f.tag === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+        <button class="btn" id="random" title="Open a random unsolved problem from this list">Pick one</button>
+        ${Object.values(f).some(Boolean) ? `<a href="#/problems" class="muted">Clear filters</a>` : ''}
+        <span class="grow"></span><span class="muted">${list.length} problems</span>
+      </div>
+      <div class="table-card"><table class="ptable"><thead><tr><th>Status</th><th>Title</th><th>Topic</th><th>Difficulty</th></tr></thead><tbody>
+        ${list.map((p) => `<tr data-id="${p.id}"><td>${statusIcon(p.id)}</td><td><a href="#/p/${p.id}">${p.num}. ${esc(p.title)}</a>${p.guided?.length ? ' <span class="badge">Guided</span>' : ''}</td><td><a class="muted" href="${link({ topic: p.topic })}">${esc(topicName(p.topic))}</a></td><td>${diffTag(p.difficulty)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No problems match.</td></tr>'}
+      </tbody></table></div>`)
+    const go = (patch) => { location.hash = link(patch) }
+    let t
+    app.querySelector('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { go({ q: e.target.value }); setTimeout(() => { const q = app.querySelector('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length) }) }, 250) })
+    app.querySelector('#diff').addEventListener('change', (e) => go({ diff: e.target.value }))
+    app.querySelector('#status').addEventListener('change', (e) => go({ status: e.target.value }))
+    app.querySelector('#tag').addEventListener('change', (e) => go({ tag: e.target.value }))
+    app.querySelector('#random').addEventListener('click', () => {
+      const pool = list.filter((p) => st[p.id] !== 'solved')
+      const pick = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length || list.length))]
+      if (pick) location.hash = `#/p/${pick.id}`
+    })
+    app.querySelectorAll('.ptable tr[data-id]').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a')) location.hash = `#/p/${tr.dataset.id}` }))
+  }
+
+  // ---------- Review ----------
+
+  function pageReview() {
+    const st = status()
+    const rev = revealed()
+    const tried = PROBLEMS.filter((p) => st[p.id] === 'attempted')
+    const peeked = PROBLEMS.filter((p) => rev[p.id] && st[p.id] === 'solved')
+    const recent = load('lc.recent', []).map((r) => PROBLEM[r.id] && { ...PROBLEM[r.id], date: r.date }).filter(Boolean).slice(0, 15)
+    shell('review', `<h1>Review</h1><p class="muted">Re-solving a problem a few days later, from memory, is the fastest way to make a pattern stick.</p>
+      <div class="review-grid">
+        <section class="card"><h3>Attempted, not solved yet (${tried.length})</h3>${tried.length ? problemRows(tried.map((p) => p.id)) : '<p class="muted">Nothing here. Failed submissions show up here until you pass.</p>'}</section>
+        <section class="card"><h3>Solved after looking at the solution (${peeked.length})</h3>${peeked.length ? problemRows(peeked.map((p) => p.id)) : '<p class="muted">Problems where you opened the solution before passing. Redo them from scratch.</p>'}</section>
+        <section class="card"><h3>Recently solved (warm-up redo)</h3>${recent.length ? problemRows(recent.map((p) => p.id)) : '<p class="muted">Solve a few problems first.</p>'}</section>
+      </div>`)
+  }
+
+  // ---------- Timed mock ----------
+
+  function activeMock() {
+    const m = load('lc.mock', null)
+    return m && Date.now() < m.end + 6 * 3600 * 1000 ? m : null
+  }
+  function pageMock(spec) {
+    const topics = (spec || '').split(',').filter((k) => TOPIC[k])
+    const m = activeMock()
+    const st = status()
+    const live = m && Date.now() < m.end
+    if (m && (live || !topics.length || m.topics.join(',') === topics.join(','))) {
+      const left = Math.max(0, m.end - Date.now())
+      shell('today', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>${live ? 'In progress' : 'Time is up'}</h1>
+        <p class="timer-big" id="mock-left">${fmtClock(left)}</p>
+        <p class="muted">Two problems, ${m.minutes} minutes. No hints or solutions until the timer ends. Talk through your approach out loud.</p>
+        ${problemRows(m.ids)}
+        <div class="row-gap">${live ? '<button class="btn" id="mock-end">End the mock now</button>' : `<span>Solved ${m.ids.filter((id) => st[id] === 'solved').length} of ${m.ids.length}. Read both solution walkthroughs now.</span> <button class="btn" id="mock-clear">Clear</button>`}</div></section>`)
+      app.querySelector('#mock-end')?.addEventListener('click', () => { save('lc.mock', { ...m, end: Date.now() }); route() })
+      app.querySelector('#mock-clear')?.addEventListener('click', () => { localStorage.removeItem('lc.mock'); location.hash = '#/' })
+      return
+    }
+    const pool = PROBLEMS.filter((p) => (!topics.length || topics.includes(p.topic)) && !p.kind)
+    shell('today', `<section class="card mock-card"><div class="eyebrow">Timed mock</div><h1>2 problems in 30 minutes</h1>
+      <p>${topics.length ? `From: ${topics.map((k) => esc(topicName(k))).join(', ')}.` : 'From any pattern.'} One Easy or Medium and one Medium or Hard, preferring problems you haven't solved. Hints and solutions stay locked until the timer ends.</p>
+      <button class="btn btn-primary" id="mock-start" ${pool.length < 2 ? 'disabled' : ''}>Start the timer</button></section>`)
+    app.querySelector('#mock-start').addEventListener('click', () => {
+      const fresh = pool.filter((p) => st[p.id] !== 'solved')
+      const pickFrom = (arr, diffs) => { const a = arr.filter((p) => diffs.includes(p.difficulty)); return a[Math.floor(Math.random() * a.length)] }
+      const a = pickFrom(fresh, ['Easy', 'Medium']) || pickFrom(pool, ['Easy', 'Medium']) || pool[0]
+      const rest = pool.filter((p) => p !== a)
+      const b = pickFrom(fresh.filter((p) => p !== a), ['Medium', 'Hard']) || pickFrom(rest, ['Medium', 'Hard']) || rest[0]
+      save('lc.mock', { topics, ids: [a.id, b.id], start: Date.now(), end: Date.now() + 30 * 60000, minutes: 30 })
+      route()
+    })
+  }
+  const fmtClock = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+  const mockLocks = (id) => { const m = activeMock(); return !!(m && Date.now() < m.end && m.ids.includes(id)) }
+
+  // ---------- Problem page ----------
+
+  let pendingAnchor = null
+  const ui = { tab: 'desc', consoleTab: 'cases', caseAt: 0, resultAt: 0, running: false }
+
+  function pageProblem(id) {
+    const p = PROBLEM[id]
+    if (!p) return pageNotFound()
+    const t = TOPIC[p.topic]
+    const idx = PROBLEMS.indexOf(p)
+    const prev = PROBLEMS[idx - 1]
+    const next = PROBLEMS[idx + 1]
+    if (ui.problem !== id) {
+      const teach = load('lc.teachFirst', true) && p.learn && status()[id] !== 'solved'
+      Object.assign(ui, { problem: id, tab: teach ? 'learn' : 'desc', consoleTab: 'cases', caseAt: 0, resultAt: 0, result: null, submit: null, cases: null })
+    }
+    const lang = p.kind === 'sql' ? 'SQL' : 'Python 3'
+    shell('problems', `<div class="pbar"><a href="#/problems?topic=${p.topic}" class="muted">&larr; ${esc(t.name)}</a>
+        <span class="pbar-nav">${prev ? `<a class="icon-btn" href="#/p/${prev.id}" title="Previous problem">&lsaquo;</a>` : ''}${next ? `<a class="icon-btn" href="#/p/${next.id}" title="Next problem">&rsaquo;</a>` : ''}</span>
+        <span class="grow"></span><span id="mock-bar"></span>
+        ${p.learn ? `<label class="toggle" title="Open the step-by-step Learn tab first on problems you haven't solved"><input type="checkbox" id="teach-first" ${load('lc.teachFirst', true) ? 'checked' : ''}> Teach me first</label>` : ''}
+        ${t.lesson ? `<a class="btn btn-sm" href="#/learn/${t.key}">Lesson: ${esc(t.name)}</a>` : ''}</div>
+      <div class="split" id="split">
+        <section class="pane left"><div class="tabs" id="ltabs"></div><div class="pane-body" id="lbody"></div></section>
+        <div class="gutter-drag" id="drag" title="Drag to resize"></div>
+        <section class="pane right">
+          <div class="editor-head"><span class="lang">${lang}</span><span class="grow"></span>
+            <span class="py-state" id="py-state"></span>
+            <button class="btn btn-sm" id="reset" title="Put the starter code back">Reset code</button></div>
+          <div class="editor-wrap" id="editor"></div>
+          <div class="console"><div class="tabs" id="ctabs"></div><div class="console-body" id="cbody"></div>
+            <div class="console-actions"><span class="muted small">Ctrl/Cmd + Enter runs, add Shift to submit</span><span class="grow"></span>
+              <button class="btn" id="run">Run</button><button class="btn btn-submit" id="submit">Submit</button></div></div>
+        </section>
+      </div>`, { full: true })
+    const w = load('lc.split', 45)
+    app.querySelector('.pane.left').style.flexBasis = `${w}%`
+    wireDrag()
+    mountEditor(p)
+    drawLeft(p)
+    drawConsole(p)
+    app.querySelector('#teach-first')?.addEventListener('change', (e) => save('lc.teachFirst', e.target.checked))
+    app.querySelector('#run').addEventListener('click', () => run(p, false))
+    app.querySelector('#submit').addEventListener('click', () => run(p, true))
+    app.querySelector('#reset').addEventListener('click', () => {
+      LC.editor.setValue(starterOf(p))
+      localStorage.removeItem(`lc.code.${p.id}`)
+    })
+    if (!p.kind || p.kind === 'pandas') {
+      const ps = app.querySelector('#py-state')
+      const label = { idle: '', loading: 'Loading Python...', ready: 'Python ready', failed: 'Python failed to load' }
+      const paint = () => { const s = p.kind ? '' : LCJudge.state(); ps.textContent = label[s] || ''; ps.className = `py-state ${s}` }
+      if (!p.kind) { LCJudge.onState(paint); LCJudge.warm().catch(() => {}) } else Runner.warmPython()
+      paint()
+    }
+    tickMock(p)
+  }
+
+  function tickMock(p) {
+    const el = app.querySelector('#mock-bar')
+    const m = activeMock()
+    if (!el || !m || !m.ids.includes(p.id) || Date.now() > m.end) return
+    const tick = () => {
+      if (!document.body.contains(el)) return
+      const left = m.end - Date.now()
+      el.innerHTML = left > 0 ? `<a href="#/mock" class="mock-pill">Mock: ${fmtClock(left)} left</a>` : '<a href="#/mock" class="mock-pill over">Mock time is up</a>'
+      if (left > 0) setTimeout(tick, 1000)
+    }
+    tick()
+  }
+
+  function wireDrag() {
+    const drag = app.querySelector('#drag')
+    const split = app.querySelector('#split')
+    const left = app.querySelector('.pane.left')
+    drag.addEventListener('pointerdown', (e) => {
+      drag.setPointerCapture(e.pointerId)
+      const move = (ev) => {
+        const r = split.getBoundingClientRect()
+        const pct = Math.min(75, Math.max(25, ((ev.clientX - r.left) / r.width) * 100))
+        left.style.flexBasis = `${pct}%`
+        save('lc.split', Math.round(pct))
+        LC.editor?.refresh()
+      }
+      const up = () => { drag.removeEventListener('pointermove', move); drag.removeEventListener('pointerup', up) }
+      drag.addEventListener('pointermove', move)
+      drag.addEventListener('pointerup', up)
+    })
+  }
+
+  const starterOf = (p) => (p.kind ? LC.text(p.q.starter) : p.starter)
+
+  // CodeMirror 5 when it loaded from the CDN, otherwise a plain textarea with Tab and auto-indent
+  function mountEditor(p) {
+    const el = app.querySelector('#editor')
+    const saved = localStorage.getItem(`lc.code.${p.id}`)
+    const value = saved !== null ? saved : starterOf(p)
+    const persist = (v) => { try { localStorage.setItem(`lc.code.${p.id}`, v) } catch (e) { /* full */ } }
+    const keys = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(p, e.shiftKey); return true }
+      return false
+    }
+    if (window.CodeMirror) {
+      const cm = window.CodeMirror(el, {
+        value, mode: p.kind === 'sql' ? 'text/x-sql' : 'python', theme: theme() === 'dark' ? 'material-darker' : 'default',
+        lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true, autoCloseBrackets: true,
+        extraKeys: {
+          Tab: (c) => (c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('    ', 'end')),
+          'Shift-Tab': (c) => c.indentSelection('subtract'),
+          'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
+        },
+      })
+      cm.on('change', () => { persist(cm.getValue()); cm.getAllMarks().forEach((m) => m.clear()); cm.eachLine((l) => cm.removeLineClass(l, 'background', 'err-line')) })
+      cm.on('keydown', (c, e) => keys(e))
+      LC.editor = {
+        cm, getValue: () => cm.getValue(), setValue: (v) => cm.setValue(v), focus: () => cm.focus(), refresh: () => cm.refresh(),
+        markLine: (n) => { if (n && n <= cm.lineCount()) cm.addLineClass(n - 1, 'background', 'err-line') },
+      }
+      setTimeout(() => cm.refresh())
+      return
+    }
+    el.innerHTML = `<textarea spellcheck="false" class="plain-editor" aria-label="Code editor">${esc(value)}</textarea>`
+    const ta = el.querySelector('textarea')
+    ta.addEventListener('input', () => persist(ta.value))
+    ta.addEventListener('keydown', (e) => {
+      if (keys(e)) return
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        const s = ta.selectionStart
+        ta.setRangeText('    ', s, ta.selectionEnd, 'end')
+        persist(ta.value)
+      } else if (e.key === 'Enter') {
+        const s = ta.selectionStart
+        const lineStart = ta.value.lastIndexOf('\n', s - 1) + 1
+        const line = ta.value.slice(lineStart, s)
+        let indent = line.match(/^\s*/)[0]
+        if (/:\s*$/.test(line)) indent += '    '
+        e.preventDefault()
+        ta.setRangeText('\n' + indent, s, ta.selectionEnd, 'end')
+        persist(ta.value)
+      }
+    })
+    LC.editor = { cm: null, getValue: () => ta.value, setValue: (v) => { ta.value = v }, focus: () => ta.focus(), refresh: () => {}, markLine: () => {} }
+  }
+
+  // ----- Left pane: description, guided, hints, solution, submissions -----
+
+  function drawLeft(p) {
+    const tabs = p.learn ? [['learn', 'Learn this problem'], ['desc', 'Description']] : [['desc', 'Description']]
+    if (p.guided?.length) tabs.push(['guided', 'Guided'])
+    tabs.push(['hints', 'Hints'], ['solution', 'Solution'], ['subs', 'Submissions'])
+    if (!tabs.some(([k]) => k === ui.tab)) ui.tab = 'desc'
+    const lt = app.querySelector('#ltabs')
+    lt.innerHTML = tabs.map(([k, n]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')
+    lt.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ui.tab = b.dataset.tab; drawLeft(p) }))
+    const body = app.querySelector('#lbody')
+    body.scrollTop = 0
+    const fn = { learn: leftLearn, desc: leftDesc, guided: leftGuided, hints: leftHints, solution: leftSolution, subs: leftSubs }[ui.tab]
+    fn(p, body)
+  }
+
+  // Step-by-step walkthrough of one problem: restate, brute force, insight, trace, then the solution in chunks
+  function leftLearn(p, body) {
+    const L = p.learn
+    if (mockLocks(p.id)) { body.innerHTML = '<p class="muted">The walkthrough is locked during a timed mock.</p>'; return }
+    const stages = [
+      ['In plain words', md(L.restate)],
+      ['The obvious way (brute force), and why it is slow', md(L.brute)],
+      ['The key insight', md(L.insight)],
+      ['Trace it on Example 1', md(L.trace)],
+      ...L.chunks.map((c, i) => [`Build the solution, part ${i + 1} of ${L.chunks.length}`, LC.codeBlock(c.code) + md(c.explain)]),
+    ]
+    const all = load('lc.learnAt', {})
+    const at = Math.min(all[p.id] ?? 1, stages.length)
+    const setAt = (n) => { const a = load('lc.learnAt', {}); a[p.id] = n; save('lc.learnAt', a); drawLeft(p) }
+    const ex = p.examples?.[0]
+    body.innerHTML = `<h1 class="ptitle-big">${p.num}. ${esc(p.title)}</h1>
+      <div class="pmeta">${diffTag(p.difficulty)}${(p.tags || []).map((g) => `<span class="tag">${esc(g)}</span>`).join('')}${statusIcon(p.id)}</div>
+      <p class="muted">Read one step at a time. Before opening the next step, guess what it will say: that is where the learning happens.</p>
+      ${ex ? `<pre class="ex learn-ex"><b>Example 1:</b> ${esc(ex.input)}  ->  ${esc(ex.output)}</pre>` : ''}
+      <div class="lsteps">${stages.slice(0, at).map(([h, html], i) => `<section class="lstep ${i === at - 1 ? 'current' : ''}"><div class="lstep-head"><span class="gnum">${i + 1}</span><b>${esc(h)}</b></div>${html}</section>`).join('')}</div>
+      <div class="row-gap">${at < stages.length
+        ? `<button class="btn btn-primary" id="l-next">Next: ${esc(stages[at][0])}</button><button class="btn" id="l-all">Show everything</button>`
+        : `<div class="callout ok-box"><b>Your turn.</b> Close this, then write the solution yourself in the editor${p.guided?.length ? ', or warm up with guided mode first (fill in the key lines)' : ''}. Try not to copy from above: rebuilding it from memory is the practice.
+            <div class="row-gap">${p.guided?.length ? '<button class="btn btn-primary" id="l-guided">Guided mode</button>' : ''}<button class="btn" id="l-desc">Read the full description</button><button class="btn" id="l-code">Go to the editor</button><button class="btn" id="l-restart">Start the walkthrough over</button></div></div>`}</div>`
+    body.querySelector('#l-next')?.addEventListener('click', () => { setAt(at + 1); requestAnimationFrame(() => { const c = app.querySelector('.lstep.current'); c?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }) })
+    body.querySelector('#l-all')?.addEventListener('click', () => setAt(stages.length))
+    body.querySelector('#l-guided')?.addEventListener('click', () => { ui.tab = 'guided'; drawLeft(p) })
+    body.querySelector('#l-desc')?.addEventListener('click', () => { ui.tab = 'desc'; drawLeft(p) })
+    body.querySelector('#l-code')?.addEventListener('click', () => LC.editor.focus())
+    body.querySelector('#l-restart')?.addEventListener('click', () => setAt(1))
+  }
+
+  function leftDesc(p, body) {
+    const t = TOPIC[p.topic]
+    const head = `<h1 class="ptitle-big">${p.num}. ${esc(p.title)}</h1>
+      <div class="pmeta">${diffTag(p.difficulty)}${(p.tags || []).map((g) => `<span class="tag">${esc(g)}</span>`).join('')}${statusIcon(p.id)}</div>`
+    if (p.kind) {
+      const q = p.q
+      const tables = p.kind === 'sql' && q.tables ? `<h3>Tables</h3>${q.tables.map((tb) => `<div class="eyebrow">${esc(tb.name)}</div>${dataTable(tb.columns.map((c) => c[0]), tb.rows)}`).join('')}` : ''
+      body.innerHTML = `${head}<div class="statement">${md(q.prompt)}</div>${tables}
+        <p class="muted small">From the data science assessment bank. Run checks your ${p.kind === 'sql' ? 'query against the expected output' : 'code against the sample tests'}; Submit does the same and records the result.</p>`
+      return
+    }
+    const guidedBanner = p.guided?.length && status()[p.id] !== 'solved'
+      ? `<div class="callout guide"><b>New to this one?</b> Guided mode breaks it into small steps with questions, then you write the code. <button class="btn btn-sm btn-primary" id="to-guided">Start guided mode</button></div>` : ''
+    const examples = (p.examples || []).map((e, i) => `<div class="example"><b>Example ${i + 1}:</b>
+      <pre class="ex"><b>Input:</b> ${esc(e.input)}\n<b>Output:</b> ${esc(e.output)}${e.explain ? `\n<b>Explanation:</b> ${esc(e.explain)}` : ''}</pre></div>`).join('')
+    body.innerHTML = `${head}
+      ${p.teach ? `<div class="teach"><div class="eyebrow">Learn it first${p.concept ? `: ${esc(p.concept)}` : ''}</div>${md(p.teach)}</div>` : ''}
+      ${guidedBanner}
+      <div class="statement">${md(p.statement)}</div>
+      ${examples}
+      ${p.constraints?.length ? `<h3>Constraints</h3><ul class="constraints">${p.constraints.map((c) => `<li>${inline(c)}</li>`).join('')}</ul>` : ''}
+      ${t.lesson ? `<div class="callout"><b>Pattern:</b> ${esc(t.name)}. Stuck? <a href="#/learn/${t.key}">Review the lesson</a> (template and visualizer).</div>` : ''}`
+    body.querySelector('#to-guided')?.addEventListener('click', () => { ui.tab = 'guided'; drawLeft(p) })
+  }
+
+  function dataTable(cols, rows) {
+    const cell = (v) => (v === null || v === undefined ? '<td class="null">NULL</td>' : `<td>${esc(typeof v === 'number' ? +v.toFixed(4) : v)}</td>`)
+    return `<div class="md-table"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="null">no rows</td></tr>`}</tbody></table></div>`
+  }
+
+  function leftGuided(p, body) {
+    const steps = p.guided
+    const prog = load('lc.guided', {})
+    const at = Math.min(prog[p.id] || 0, steps.length)
+    const setAt = (n) => { const g = load('lc.guided', {}); g[p.id] = n; save('lc.guided', g); drawLeft(p) }
+    const done = steps.slice(0, at).map((s, i) => `<div class="gstep done"><div class="gnum">${i + 1}</div><div>${md(s.q)}${s.kind === 'mcq' ? `<p class="ok">&#10003; ${inline(s.options[s.answer])}</p>` : LC.codeBlock(fillAnswer(s))}</div></div>`).join('')
+    let cur = ''
+    if (at < steps.length) {
+      const s = steps[at]
+      if (s.kind === 'mcq') {
+        cur = `<div class="gstep current"><div class="gnum">${at + 1}</div><div>${md(s.q)}<div class="quiz-opts">${s.options.map((o, j) => `<button class="opt" data-o="${j}">${inline(o)}</button>`).join('')}</div><div class="quiz-exp" hidden></div></div></div>`
+      } else {
+        let k = 0
+        const code = esc(s.code).replace(/___/g, () => `<input class="blank" data-b="${k++}" size="${Math.max(4, (s.blanks[k - 1] || '').split('|')[0].length + 1)}" autocomplete="off" spellcheck="false">`)
+        cur = `<div class="gstep current"><div class="gnum">${at + 1}</div><div>${md(s.q)}<pre class="code fill"><code>${code}</code></pre>
+          <div class="row-gap"><button class="btn btn-primary" id="fill-check">Check</button><button class="btn" id="fill-show">Show answer</button></div><div class="quiz-exp" hidden></div></div></div>`
+      }
+    } else {
+      cur = `<div class="callout ok-box"><b>All steps done.</b> Now write the whole solution in the editor on the right, then Run it on the examples and Submit.
+        <div class="row-gap"><button class="btn btn-primary" id="go-code">Go to the editor</button><button class="btn" id="g-restart">Restart guided steps</button></div></div>`
+    }
+    body.innerHTML = `<h2>Guided mode</h2><p class="muted">Answer each small question to build the solution one idea at a time. Step ${Math.min(at + 1, steps.length)} of ${steps.length}.</p>
+      <div class="gsteps">${done}${cur}</div>`
+    const s = steps[at]
+    body.querySelectorAll('.gstep.current .opt').forEach((b) => b.addEventListener('click', () => {
+      const right = +b.dataset.o === s.answer
+      b.classList.add(right ? 'right' : 'wrong')
+      const exp = body.querySelector('.gstep.current .quiz-exp')
+      exp.hidden = false
+      exp.innerHTML = right ? `<b>Correct.</b> ${md(s.explain || '')}<button class="btn btn-primary btn-sm" id="g-next">Next step</button>`
+        : `<b>Not quite.</b> Think about what the problem needs at this moment and try another option. <button class="btn btn-sm" id="g-show">Show me</button>`
+      body.querySelector('#g-next')?.addEventListener('click', () => setAt(at + 1))
+      body.querySelector('#g-show')?.addEventListener('click', () => {
+        body.querySelectorAll('.gstep.current .opt')[s.answer].classList.add('right')
+        exp.innerHTML = `<b>Answer:</b> ${inline(s.options[s.answer])}. ${md(s.explain || '')}<button class="btn btn-primary btn-sm" id="g-next">Next step</button>`
+        body.querySelector('#g-next').addEventListener('click', () => setAt(at + 1))
+      })
+    }))
+    body.querySelector('#fill-check')?.addEventListener('click', () => {
+      const inputs = [...body.querySelectorAll('.blank')]
+      const norm = (x) => x.replace(/\s+/g, '').replace(/"/g, "'")
+      let all = true
+      inputs.forEach((inp, i) => {
+        const ok = s.blanks[i].split('|').some((a) => norm(a) === norm(inp.value))
+        inp.classList.toggle('right', ok)
+        inp.classList.toggle('wrong', !ok)
+        all = all && ok
+      })
+      const exp = body.querySelector('.gstep.current .quiz-exp')
+      exp.hidden = false
+      exp.innerHTML = all ? `<b>Correct.</b> ${md(s.explain || '')}<button class="btn btn-primary btn-sm" id="g-next">Next step</button>` : 'Some blanks are not right yet (red). Fix them, or use Show answer.'
+      body.querySelector('#g-next')?.addEventListener('click', () => setAt(at + 1))
+    })
+    body.querySelector('#fill-show')?.addEventListener('click', () => {
+      body.querySelectorAll('.blank').forEach((inp, i) => { inp.value = s.blanks[i].split('|')[0]; inp.classList.add('shown') })
+      const exp = body.querySelector('.gstep.current .quiz-exp')
+      exp.hidden = false
+      exp.innerHTML = `${md(s.explain || '')}<button class="btn btn-primary btn-sm" id="g-next">Next step</button>`
+      body.querySelector('#g-next').addEventListener('click', () => setAt(at + 1))
+    })
+    body.querySelector('#go-code')?.addEventListener('click', () => LC.editor.focus())
+    body.querySelector('#g-restart')?.addEventListener('click', () => setAt(0))
+  }
+  function fillAnswer(s) { let k = 0; return s.code.replace(/___/g, () => s.blanks[k++].split('|')[0]) }
+
+  function leftHints(p, body) {
+    if (p.kind) {
+      body.innerHTML = `<h2>Approach</h2><ul>${[].concat(p.q.approach || []).map((a) => `<li>${inline(a)}</li>`).join('')}</ul>`
+      return
+    }
+    if (mockLocks(p.id)) { body.innerHTML = '<p class="muted">Hints are locked during a timed mock.</p>'; return }
+    const shown = load('lc.hints', {})[p.id] || 0
+    body.innerHTML = `<h2>Hints</h2><p class="muted">Open one at a time. Try for a few minutes after each.</p>
+      ${p.hints.map((h, i) => (i < shown ? `<div class="hint"><b>Hint ${i + 1}</b>${md(h)}</div>` : '')).join('')}
+      ${shown < p.hints.length ? `<button class="btn" id="more-hint">Show hint ${shown + 1} of ${p.hints.length}</button>` : '<p class="muted">That is every hint. The Solution tab has a full walkthrough.</p>'}`
+    body.querySelector('#more-hint')?.addEventListener('click', () => { const h = load('lc.hints', {}); h[p.id] = shown + 1; save('lc.hints', h); drawLeft(p) })
+  }
+
+  function leftSolution(p, body) {
+    if (mockLocks(p.id)) { body.innerHTML = '<p class="muted">The solution is locked during a timed mock.</p>'; return }
+    const isRevealed = revealed()[p.id] || status()[p.id] === 'solved'
+    if (!isRevealed) {
+      body.innerHTML = `<div class="reveal"><h2>Solution</h2><p>Try the hints first. Struggling for a while is how the pattern sticks.</p>
+        <p class="muted">If you open it before solving, this problem goes on your Review list so you can redo it from scratch later.</p>
+        <button class="btn btn-primary" id="reveal">Reveal the solution</button></div>`
+      body.querySelector('#reveal').addEventListener('click', () => { const r = revealed(); r[p.id] = true; save('lc.revealed', r); drawLeft(p) })
+      return
+    }
+    if (p.kind) {
+      const q = p.q
+      body.innerHTML = `<h2>Solution</h2>${LC.codeBlock(LC.text(q.solution), p.kind === 'sql' ? 'sql' : 'python', { numbers: true })}
+        ${q.walkthrough ? `<h3>Line by line</h3><ul class="walk-list">${[].concat(q.walkthrough).map((w) => `<li>${inline(w)}</li>`).join('')}</ul>` : ''}
+        ${q.mistakes ? `<h3>Common mistakes</h3><ul>${[].concat(q.mistakes).map((w) => `<li>${inline(w)}</li>`).join('')}</ul>` : ''}`
+      return
+    }
+    body.innerHTML = `<h2>Approach</h2>${md(p.approach)}
+      <p class="cx"><span>Time <b>${esc(p.complexity?.[0] || '')}</b></span><span>Space <b>${esc(p.complexity?.[1] || '')}</b></span></p>
+      <h3>Python 3 solution</h3>${LC.codeBlock(p.solution, 'python', { numbers: true })}
+      <button class="btn btn-sm" id="copy-sol">Copy into the editor</button>
+      <h3>Line by line</h3>
+      <div class="walk">${p.walkthrough.map(([c, e]) => `<div class="walk-row"><pre class="code"><code>${LC.highlight(c)}</code></pre><div>${md(e)}</div></div>`).join('')}</div>`
+    body.querySelector('#copy-sol').addEventListener('click', () => { LC.editor.setValue(p.solution) })
+  }
+
+  function leftSubs(p, body) {
+    const subs = load('lc.subs', {})[p.id] || []
+    body.innerHTML = `<h2>Submissions</h2>${subs.length ? `<table class="subs"><thead><tr><th>When</th><th>Result</th><th>Tests</th><th></th></tr></thead><tbody>${subs.map((s, i) => `<tr><td>${new Date(s.t).toLocaleString()}</td><td class="${s.ok ? 'ok' : 'bad'}">${esc(s.verdict)}</td><td>${s.passed}/${s.total}</td><td>${s.code ? `<button class="btn btn-sm" data-load="${i}">Load code</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No submissions yet.</p>'}`
+    body.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => LC.editor.setValue(subs[+b.dataset.load].code)))
+  }
+
+  function recordSub(p, verdict, ok, passed, total, code) {
+    const all = load('lc.subs', {})
+    const list = all[p.id] || []
+    list.unshift({ t: Date.now(), verdict, ok, passed, total, code: code.slice(0, 20000) })
+    all[p.id] = list.slice(0, 10)
+    save('lc.subs', all)
+    if (ok) { setStatus(p.id, 'solved'); noteSolved(p.id) } else setStatus(p.id, 'attempted')
+  }
+
+  // ----- Console: test cases and results -----
+
+  const pyLit = (v) => JSON.stringify(v).replace(/\bnull\b/g, 'None').replace(/\btrue\b/g, 'True').replace(/\bfalse\b/g, 'False')
+  function parseLit(s) {
+    // Accept Python or JSON literals: True/False/None and single quoted strings
+    let out = ''
+    let q = null
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i]
+      if (q) {
+        if (ch === '\\') { out += ch + s[++i]; continue }
+        if (ch === q) { out += '"'; q = null; continue }
+        out += ch === '"' ? '\\"' : ch
+        continue
+      }
+      if (ch === "'" || ch === '"') { q = ch; out += '"'; continue }
+      out += ch
+    }
+    out = out.replace(/\bNone\b/g, 'null').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/,\s*([\]}])/g, '$1').replace(/\(/g, '[').replace(/\)/g, ']')
+    return JSON.parse(out)
+  }
+  function caseFields(p) { return p.design ? [['operations', 0], ['arguments', 1]] : p.params.map(([n], i) => [n, i]) }
+  function initCases(p) {
+    if (ui.cases) return
+    const saved = load('lc.cases', {})[p.id]
+    ui.cases = saved || p.examples.map((e) => ({ fields: e.args.map(pyLit) }))
+  }
+  function saveCases(p) { const all = load('lc.cases', {}); all[p.id] = ui.cases; save('lc.cases', all) }
+
+  function drawConsole(p) {
+    const ct = app.querySelector('#ctabs')
+    const tabs = p.kind ? [['result', 'Result']] : [['cases', 'Testcase'], ['result', 'Test Result']]
+    if (p.kind) ui.consoleTab = 'result'
+    ct.innerHTML = tabs.map(([k, n]) => `<button class="tab ${ui.consoleTab === k ? 'on' : ''}" data-ct="${k}">${n}</button>`).join('')
+    ct.querySelectorAll('[data-ct]').forEach((b) => b.addEventListener('click', () => { ui.consoleTab = b.dataset.ct; drawConsole(p) }))
+    const body = app.querySelector('#cbody')
+    if (ui.consoleTab === 'cases') {
+      initCases(p)
+      ui.caseAt = Math.min(ui.caseAt, ui.cases.length - 1)
+      const c = ui.cases[ui.caseAt]
+      body.innerHTML = `<div class="case-tabs">${ui.cases.map((_, i) => `<button class="case ${i === ui.caseAt ? 'on' : ''}" data-case="${i}">Case ${i + 1}${ui.cases.length > 1 ? `<span class="x" data-del="${i}" title="Remove">&times;</span>` : ''}</button>`).join('')}
+        ${ui.cases.length < 8 ? '<button class="case add" id="add-case" title="Add a test case of your own">+</button>' : ''}<span class="grow"></span><button class="btn btn-sm" id="reset-cases" title="Back to the examples">Reset cases</button></div>
+        ${caseFields(p).map(([n, i]) => `<label class="field"><span>${esc(n)} =</span><textarea rows="1" data-field="${i}" spellcheck="false">${esc(c.fields[i])}</textarea></label>`).join('')}
+        <p class="muted small">Edit the values or add a case. For your own cases, the expected answer comes from the reference solution.</p>`
+      body.querySelectorAll('[data-case]').forEach((b) => b.addEventListener('click', (e) => {
+        if (e.target.dataset.del !== undefined) { ui.cases.splice(+e.target.dataset.del, 1); saveCases(p) } else ui.caseAt = +b.dataset.case
+        drawConsole(p)
+      }))
+      body.querySelector('#add-case')?.addEventListener('click', () => { ui.cases.push({ fields: [...ui.cases[ui.caseAt].fields] }); ui.caseAt = ui.cases.length - 1; saveCases(p); drawConsole(p) })
+      body.querySelector('#reset-cases').addEventListener('click', () => { ui.cases = null; const all = load('lc.cases', {}); delete all[p.id]; save('lc.cases', all); ui.caseAt = 0; drawConsole(p) })
+      body.querySelectorAll('[data-field]').forEach((ta) => {
+        const fit = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px` }
+        fit()
+        ta.addEventListener('input', () => { ui.cases[ui.caseAt].fields[+ta.dataset.field] = ta.value; saveCases(p); fit() })
+      })
+      return
+    }
+    body.innerHTML = resultHtml(p)
+    body.querySelectorAll('[data-res]').forEach((b) => b.addEventListener('click', () => { ui.resultAt = +b.dataset.res; drawConsole(p) }))
+    body.querySelector('#hint-more')?.addEventListener('click', () => { ui.tab = 'hints'; const h = load('lc.hints', {}); h[p.id] = Math.max(h[p.id] || 0, 1); save('lc.hints', h); drawLeft(p) })
+    body.querySelector('#see-walk')?.addEventListener('click', () => { ui.tab = 'solution'; drawLeft(p) })
+    body.querySelector('#eb-check')?.addEventListener('click', () => {
+      const all = load('lc.explain', {})
+      all[p.id] = { trick: body.querySelector('#eb-trick').value.trim(), cost: body.querySelector('#eb-cost').value.trim(), checked: true }
+      save('lc.explain', all)
+      drawConsole(p)
+    })
+    body.querySelector('#go-guided')?.addEventListener('click', () => { ui.tab = 'guided'; drawLeft(p) })
+  }
+
+  const io = (label, v, cls = '') => `<div class="io ${cls}"><div class="io-label">${label}</div><pre>${esc(v)}</pre></div>`
+
+  function resultHtml(p) {
+    if (ui.running) return `<div class="running"><span class="spinner"></span> ${esc(ui.running)}</div>`
+    const r = ui.result
+    if (!r) return '<p class="muted">Run your code to see results here.</p>'
+    if (r.fatal) return `<div class="verdict bad">${esc(r.title || 'Error')}</div><pre class="err">${esc(r.fatal)}</pre>`
+    if (r.kind === 'sql') {
+      const res = r.res
+      return `<div class="verdict ${res.pass ? 'ok' : 'bad'}">${res.pass ? 'Accepted' : 'Wrong Answer'}</div>
+        <p>${esc(res.reason || '')}</p>${res.error ? `<pre class="err">${esc(res.error)}</pre>` : ''}
+        <div class="two-col">${res.got ? `<div><div class="io-label">Your output</div>${dataTable(res.got.columns, res.got.rows)}</div>` : ''}
+        ${res.expected ? `<div><div class="io-label">Expected</div>${dataTable(res.expected.columns, res.expected.rows)}</div>` : ''}</div>`
+    }
+    if (r.kind === 'pandas') {
+      const res = r.res
+      const passed = res.tests.filter((t) => t.pass).length
+      return `<div class="verdict ${!res.error && passed === res.tests.length ? 'ok' : 'bad'}">${res.error ? 'Error' : passed === res.tests.length ? 'Accepted' : 'Wrong Answer'} <small>${passed}/${res.tests.length} tests passed</small></div>
+        ${res.error ? `<pre class="err">${esc(res.error)}</pre>` : ''}
+        <ul class="test-list">${res.tests.map((t) => `<li class="${t.pass ? 'ok' : 'bad'}">${t.pass ? '&#10003;' : '&#10007;'} ${esc(t.name)}${t.message ? `<div class="muted small">${esc(t.message)}</div>` : ''}</li>`).join('')}</ul>
+        ${res.stdout ? io('Stdout', res.stdout) : ''}`
+    }
+    if (r.mode === 'run') {
+      const all = r.cases.every((c) => c.pass)
+      const c = r.cases[Math.min(ui.resultAt, r.cases.length - 1)]
+      return `<div class="verdict ${all ? 'ok' : 'bad'}">${r.cases.some((x) => x.error) ? (r.cases.find((x) => x.error).tle ? 'Time Limit Exceeded' : 'Runtime Error') : all ? 'Accepted' : 'Wrong Answer'} <small>Runtime ${Math.round(r.cases.reduce((n, x) => n + (x.ms || 0), 0))} ms</small></div>
+        <div class="case-tabs">${r.cases.map((x, i) => `<button class="case ${i === ui.resultAt ? 'on' : ''}" data-res="${i}"><span class="dot ${x.pass ? 'ok' : 'bad'}"></span>Case ${i + 1}</button>`).join('')}</div>
+        ${caseDetail(p, c)}`
+    }
+    // Submit
+    if (r.allPassed) {
+      return `<div class="verdict ok">Accepted <small>${r.total}/${r.total} testcases passed &middot; ${Math.round(r.ms)} ms total</small></div>
+        <p>Nice work. Before moving on, read the line-by-line walkthrough and compare it with your code: is there a simpler line, or an edge case you handled by luck?</p>
+        ${explainBack(p)}
+        <div class="row-gap"><button class="btn" id="see-walk">See the walkthrough</button>${nextAfter(p)}</div>`
+    }
+    const f = r.fail
+    const kind = f.tle ? 'Time Limit Exceeded' : f.error ? 'Runtime Error' : 'Wrong Answer'
+    return `<div class="verdict bad">${kind} <small>${r.passed}/${r.total} testcases passed</small></div>
+      ${caseDetail(p, f)}
+      ${coach(p, f)}`
+  }
+
+  // After solving: say the trick and the complexity in your own words, then compare with the reference
+  function explainBack(p) {
+    const saved = load('lc.explain', {})[p.id]
+    if (saved?.checked) {
+      return `<div class="explain-back"><div class="eyebrow">Explain it back</div>
+        <div class="two-col"><div><div class="io-label">You said</div><p>${esc(saved.trick)}</p><p class="muted">${esc(saved.cost)}</p></div>
+        <div><div class="io-label">Reference</div>${md(p.approach || '')}<p class="muted">Time ${esc(p.complexity?.[0] || '')}, space ${esc(p.complexity?.[1] || '')}</p></div></div>
+        <p class="small muted">Did you name the same trick and the same Big-O? If not, re-read the insight step in the Learn tab.</p></div>`
+    }
+    return `<div class="explain-back"><div class="eyebrow">Explain it back (30 seconds, like in an interview)</div>
+      <label class="field"><span>What was the trick? Which pattern, and why does it work?</span><textarea id="eb-trick" rows="2">${esc(saved?.trick || '')}</textarea></label>
+      <label class="field"><span>Time and space complexity, and why?</span><textarea id="eb-cost" rows="1">${esc(saved?.cost || '')}</textarea></label>
+      <button class="btn btn-primary btn-sm" id="eb-check">Compare with the reference</button></div>`
+  }
+
+  function nextAfter(p) {
+    const t = TOPIC[p.topic]
+    const st = status()
+    const n = t.order.map((id) => PROBLEM[id]).find((x) => x.id !== p.id && st[x.id] !== 'solved')
+    return n ? `<a class="btn btn-primary" href="#/p/${n.id}">Next in ${esc(t.name)}: ${esc(n.title)}</a>` : `<a class="btn btn-primary" href="#/learn">Back to the roadmap</a>`
+  }
+
+  function caseDetail(p, c) {
+    if (!c) return ''
+    let html = ''
+    if (c.error) html += `<pre class="err">${esc(c.error)}${c.line ? `\n(line ${c.line} of your code)` : ''}</pre>`
+    if (c.inputText) html += io('Input', c.inputText)
+    if (c.note) html += `<div class="note">This test checks: <b>${esc(c.note)}</b></div>`
+    if (!c.error) html += io('Output', c.gotText, c.pass ? '' : 'bad')
+    if (c.expectedText !== undefined) html += io('Expected', c.expectedText, 'exp')
+    if (c.why) html += `<p class="muted">${esc(c.why)}</p>`
+    if (c.stdout) html += io('Stdout (your prints)', c.stdout)
+    return html
+  }
+
+  // Targeted help after a failed submission: the problem's own tip for this kind of failure, a general tip,
+  // and links to the next hint, the lesson and guided mode
+  function coach(p, f) {
+    const tips = []
+    const mh = p.mistake_hints || {}
+    const errType = (f.error || '').split(':')[0].trim()
+    if (f.tle && mh.TLE) tips.push(mh.TLE)
+    else if (errType && mh[errType]) tips.push(mh[errType])
+    else if (!f.error && mh.wrong) tips.push(mh.wrong)
+    const generic = {
+      IndexError: 'An index went past the end of a list. Check loop bounds (range(len(x)) stops at len - 1) and any i + 1 or i - 1 access. Empty input is the usual trigger.',
+      KeyError: 'A dict lookup used a key that is not there. Use d.get(key, default), a defaultdict, or check `key in d` first.',
+      TypeError: 'A value had the wrong type: maybe a None where a number was expected, or a function that forgot to return. Print the values right before the failing line.',
+      AttributeError: 'You called .something on a value that does not have it, very often None (like node.next when node is None). Check for None before following a pointer.',
+      RecursionError: 'The recursion went too deep: a base case is missing or never reached, or the input is large enough that a loop would be safer.',
+      NameError: 'A name is not defined. Check spelling, and that the method is inside class Solution with the exact name in the starter.',
+      ZeroDivisionError: 'Something divided by zero. Which input makes the divisor 0, like an empty list?',
+      UnboundLocalError: 'A variable is used before it gets a value on this path. Give it a starting value before the loop.',
+      SyntaxError: 'Python could not read the code. Look at the line shown: a missing colon, bracket or quote, or mixed indentation.',
+      IndentationError: 'Indentation is off. Use 4 spaces per level and keep the body of each def/for/if indented under it.',
+    }
+    if (f.tle) tips.push('Your code is correct on smaller tests but too slow here. Look for a nested loop over the input, repeated list.index / `in list` checks inside a loop, or recursion without memoization. The lesson explains the faster pattern.')
+    else if (generic[errType]) tips.push(generic[errType])
+    else if (!f.error) tips.push('Trace this exact input by hand, line by line, and compare with the expected output. The note above says which edge case it targets.')
+    const t = TOPIC[p.topic]
+    return `<div class="coach"><div class="eyebrow">How to fix it</div><ul>${tips.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>
+      <div class="row-gap">${p.hints?.length ? '<button class="btn btn-sm" id="hint-more">Open a hint</button>' : ''}
+        ${t.lesson?.mistakes ? `<a class="btn btn-sm" href="#/learn/${t.key}" data-anchor="mistakes">Lesson: common mistakes</a>` : ''}
+        ${p.guided?.length ? '<button class="btn btn-sm" id="go-guided">Try guided mode</button>' : ''}</div></div>`
+  }
+
+  function inputText(p, args) {
+    if (p.design) return `${JSON.stringify(args[0])}\n${pyLit(args[1])}`
+    return p.params.map(([n], i) => `${n} = ${pyLit(args[i])}`).join('\n')
+  }
+
+  async function run(p, submit) {
+    if (ui.running) return
+    const code = LC.editor.getValue()
+    ui.consoleTab = 'result'
+    ui.result = null
+    if (p.kind) return runBank(p, code, submit)
+    ui.running = LCJudge.state() === 'ready' ? (submit ? 'Submitting...' : 'Running...') : 'Loading Python (first run takes a few seconds)...'
+    drawConsole(p)
+    try {
+      if (!submit) {
+        initCases(p)
+        const cases = []
+        for (const c of ui.cases) {
+          let args
+          try { args = c.fields.map(parseLit) } catch (e) { cases.push({ pass: false, error: `Could not read this test case's input: ${e.message}`, inputText: c.fields.join('\n') }); continue }
+          const ex = p.examples.find((e) => JSON.stringify(e.args) === JSON.stringify(args))
+          let expected = ex ? ex.expected : undefined
+          if (!ex) {
+            const ref = await LCJudge.runOne(p, p.solution, args)
+            if (!ref.ok) { cases.push({ pass: false, error: `This custom input is not valid for the problem (the reference solution failed: ${ref.error}).`, inputText: inputText(p, args) }); continue }
+            expected = ref.got
+          }
+          const res = await LCJudge.runOne(p, code, args, expected)
+          ui.running = 'Running...'
+          cases.push({ ...res, inputText: inputText(p, args), expectedText: pyLit(expected).replace(/,/g, ', ').replace(/:/g, ': ') })
+          if (res.tle) break
+        }
+        ui.result = { mode: 'run', cases }
+        const bad = cases.find((c) => c.line)
+        if (bad) LC.editor.markLine(bad.line)
+      } else {
+        const tests = p.examples.map((e) => ({ args: e.args, expected: e.expected, note: 'example' })).concat(p.tests)
+        let passed = 0
+        let ms = 0
+        let fail = null
+        for (const [i, t] of tests.entries()) {
+          ui.running = `Submitting... test ${i + 1} of ${tests.length}`
+          drawConsole(p)
+          const res = await LCJudge.runOne(p, code, t.args, t.expected)
+          ms += res.ms || 0
+          if (!res.pass) { fail = { ...res, note: t.note, inputText: inputText(p, t.args), expectedText: pyLit(t.expected).replace(/,/g, ', ').replace(/:/g, ': ') }; break }
+          passed++
+        }
+        ui.result = { mode: 'submit', allPassed: !fail, passed, total: tests.length, fail, ms }
+        recordSub(p, fail ? (fail.tle ? 'Time Limit Exceeded' : fail.error ? 'Runtime Error' : 'Wrong Answer') : 'Accepted', !fail, passed, tests.length, code)
+        if (fail?.line) LC.editor.markLine(fail.line)
+      }
+    } catch (e) {
+      ui.result = { fatal: e.message, title: 'Could not run' }
+    }
+    ui.running = false
+    ui.resultAt = 0
+    if (PROBLEM[ui.problem] !== p) return
+    drawConsole(p)
+    if (submit) { drawLeft(p); refreshHeader() }
+  }
+
+  async function runBank(p, code, submit) {
+    ui.running = p.kind === 'sql' ? 'Running your query...' : 'Running (pandas loads on first use, this can take a while)...'
+    drawConsole(p)
+    try {
+      if (p.kind === 'sql') {
+        const res = await Runner.runSql(p.q, code)
+        ui.result = { kind: 'sql', res }
+        if (submit) recordSub(p, res.pass ? 'Accepted' : 'Wrong Answer', !!res.pass, res.pass ? 1 : 0, 1, code)
+      } else {
+        const res = await Runner.runPython(p.q, code)
+        ui.result = { kind: 'pandas', res }
+        const passed = res.tests.filter((t) => t.pass).length
+        const ok = !res.error && passed === res.tests.length
+        if (submit) recordSub(p, ok ? 'Accepted' : 'Wrong Answer', ok, passed, res.tests.length, code)
+      }
+    } catch (e) {
+      ui.result = { fatal: e.message, title: 'Could not run' }
+    }
+    ui.running = false
+    drawConsole(p)
+    if (submit) { drawLeft(p); refreshHeader() }
+  }
+
+  function refreshHeader() {
+    const st = status()
+    const pill = app.querySelector('.solved-pill')
+    if (pill) pill.textContent = `${PROBLEMS.filter((p) => st[p.id] === 'solved').length} / ${PROBLEMS.length} solved`
+  }
+
+  function pageNotFound() {
+    shell('', '<section class="card"><h1>Not found</h1><p><a href="#/">Go to Today</a></p></section>')
+  }
+
+  // ---------- Router ----------
+
+  function route() {
+    const hash = location.hash.replace(/^#/, '') || '/'
+    const [path, qs] = hash.split('?')
+    const parts = path.split('/').filter(Boolean)
+    const params = new URLSearchParams(qs || '')
+    document.title = 'DS Practice: Learn to code interview problems in Python 3'
+    if (!parts.length || parts[0] === 'today') return pageToday()
+    if (parts[0] === 'plan') return pagePlan()
+    if (parts[0] === 'learn') return parts[1] ? pageLesson(parts[1]) : pageLearn()
+    if (parts[0] === 'problems') return pageProblems(params)
+    if (parts[0] === 'review') return pageReview()
+    if (parts[0] === 'mock') return pageMock(parts[1])
+    if (parts[0] === 'p' && parts[1]) {
+      const p = PROBLEM[decodeURIComponent(parts[1])]
+      if (p) document.title = `${p.num}. ${p.title} - DS Practice`
+      return pageProblem(decodeURIComponent(parts[1]))
+    }
+    return pageNotFound()
+  }
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-anchor]')
+    if (a) pendingAnchor = a.dataset.anchor
+  })
+  window.addEventListener('hashchange', route)
+  route()
+  LC.app = { PROBLEMS, TOPICS, route }
+})()
