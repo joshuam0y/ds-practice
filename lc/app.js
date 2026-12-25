@@ -158,47 +158,6 @@
   }
 
   // Note-taking (on paper): a fill-in template per lesson, shown at the top of each lesson
-  // Each row: [what to write, how much room to leave on paper, when to write it]
-  function noteRows(t) {
-    const L = t.lesson || {}
-    if (t.group === 'Data Science') {
-      const secs = (L.sections || []).filter((x) => !/^0\.|Playground|How to attack/i.test(x.heading))
-      return [
-        ['Topic name and date', '1 line', 'When you start'],
-        [`One line per section, in your own words (${secs.length} sections: ${secs.map((x) => x.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, '')).join(', ')})`, `${secs.length} lines`, 'At the end of each section (its Write down box says what)'],
-        ['Rules or formulas to memorize, each with one small example with numbers', '4 to 6 lines', 'As they come up'],
-        ['Every Your turn you missed: the right answer and why you missed it', '1 line each, leave 4', 'Right after you check each one'],
-        ['How you would explain the topic in an interview, 2 sentences', '2 lines', 'At the end'],
-        ['Practice set score, and the questions you missed', '2 lines', 'On the practice set day'],
-      ]
-    }
-    const own = (L.sections || []).length
-    return [
-      ['Pattern name and date', '1 line', 'When you start'],
-      ['Signals: words in a problem that point to this pattern', '3 lines (2 or 3 short bullets)', 'After "When to use it"'],
-      ['Core idea in one sentence, no code', '2 lines', 'After "The core idea"'],
-      ...(own ? [['One rule from each of the lesson\'s own sections', `1 line each (${own})`, 'At the end of each section']] : []),
-      ['Every Your turn you missed, and why', '1 line each, leave 4', 'During part 2'],
-      ['Time and space, each with a one-line reason', '2 lines', 'After "Time and space"'],
-      ['The trap you are most likely to fall into', '2 lines', 'After "Common mistakes"'],
-      ['The Python template, written from memory with the lesson closed. Then compare and circle what you got wrong.', '12 to 15 lines (about a third of the page)', 'Last thing in part 2. Not while reading.'],
-      ['Problems: name / alone, hint or walkthrough / the key insight', '1 line each, leave 6', 'On problem days, as you finish each one'],
-    ]
-  }
-  function notesGuide(t) {
-    const closed = LC.load('lc.notesguide.closed', false), DS = t.group === 'Data Science'
-    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">on paper; each section also ends with a <b>Write down</b> reminder</span></summary>
-      <p class="small">Start each ${DS ? 'topic' : 'pattern'} on a fresh page. All of it fits on <b>about one notebook page</b>${DS ? '' : ', and a third of that is the template'}. You fill it in as you go, not all at once.</p>
-      <table class="notes-tpl small"><thead><tr><th>Write</th><th>Room to leave</th><th>When</th></tr></thead><tbody>
-        ${noteRows(t).map(([w, r, n]) => `<tr><td>${esc(w)}</td><td>${esc(r)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>
-      <ul class="small">
-        <li><b>Your own words only.</b> If you copy a sentence from the lesson, you haven't learned it yet.</li>
-        <li><b>Mistakes beat facts.</b> A Your turn you got wrong, and why, is the most useful line you can write.</li>
-        ${DS ? '<li><b>Rule, then an example with numbers</b> (e.g. "SD of 2, 4, 4, 4, 5, 5, 7, 9 is 2").</li>' : '<li><b>The template is the test.</b> Whatever you couldn\'t write from memory, reread that part.</li>'}
-        <li>You reread this page on Sundays and the night before an interview.</li>
-      </ul></details>`
-  }
-
   function pageLesson(key, jump) {
     const t = TOPIC[key]
     if (!t) return pageNotFound()
@@ -255,7 +214,6 @@
       <article class="lesson">
         <div class="eyebrow">${esc(t.group)} lesson</div><h1>${esc(L.title || t.name)}</h1>
         <p class="lead">${inline(L.summary)}</p>
-        ${notesGuide(t)}
         ${parts.map(([id, title, html, note]) => sec(id, title, html, note)).join('')}
         <div class="lesson-foot">
           <button class="btn ${pr.lesson ? '' : 'btn-primary'}" id="lesson-done">${pr.lesson ? '&#10003; Lesson done (click to undo)' : 'Mark lesson as done'}</button>
@@ -269,8 +227,6 @@
     app.querySelectorAll('[data-lab]').forEach((el) => LC.mountLab && LC.mountLab(el, el.dataset.lab))
     app.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => {
       const box = document.getElementById(`ans-${b.dataset.reveal}`); box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show answer' : 'Hide answer' }))
-    const ng = app.querySelector('.notes-guide')
-    ng.addEventListener('toggle', () => LC.save('lc.notesguide.closed', !ng.open))
     if (L.quiz) wireQuiz(app, L.quiz)
     app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
     if (jump) setTimeout(() => document.getElementById(`sec-${jump}`)?.scrollIntoView(), 50)
@@ -1105,7 +1061,7 @@
       <details class="card wk-help"><summary><b>How this works</b> <span class="muted small">(read once)</span></summary>
         <ol><li>Each day has 1 to 3 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
         <li>Tick the box when a block is done. Ran out of time? Unfinished blocks show at the top of the next day: do those first and drop that day's last block. Going slow is fine; skipping notes is not.</li>
-        <li>Take notes on paper. Each lesson has a "What to write down" template at the top and a <b>Write down</b> prompt after each section. Note time is already inside each block.</li>
+        <li>Take notes on paper. Each lesson section ends with a <b>Write down</b> prompt saying what to note. Note time is already inside each block.</li>
         <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li></ol></details>
       <div class="wk-strip">${days.map((d, i) => {
         const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
