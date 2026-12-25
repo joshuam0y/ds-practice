@@ -158,24 +158,45 @@
   }
 
   // Note-taking (on paper): a fill-in template per lesson, shown at the top of each lesson
-  function noteTemplate(t) {
-    const L = t.lesson || {}, d = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  // Each row: [what to write, how much room to leave on paper, when to write it]
+  function noteRows(t) {
+    const L = t.lesson || {}
     if (t.group === 'Data Science') {
-      const secs = (L.sections || []).filter((x) => !/^0\.|Playground|How to attack/i.test(x.heading)).map((x) => `- ${x.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, '')}: `)
-      return [`## ${t.name} (${d})`, 'One line per section, in my own words:', ...secs, 'Rule or formula to memorize:', 'Your turn I got wrong, and why:', 'How I would explain it in an interview (2 sentences):', 'Practice set score: ___ / ___. Misses to review:'].join('\n')
+      const secs = (L.sections || []).filter((x) => !/^0\.|Playground|How to attack/i.test(x.heading))
+      return [
+        ['Topic name and date', '1 line', 'When you start'],
+        [`One line per section, in your own words (${secs.length} sections: ${secs.map((x) => x.heading.replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)$/, '')).join(', ')})`, `${secs.length} lines`, 'At the end of each section (its Write down box says what)'],
+        ['Rules or formulas to memorize, each with one small example with numbers', '4 to 6 lines', 'As they come up'],
+        ['Every Your turn you missed: the right answer and why you missed it', '1 line each, leave 4', 'Right after you check each one'],
+        ['How you would explain the topic in an interview, 2 sentences', '2 lines', 'At the end'],
+        ['Practice set score, and the questions you missed', '2 lines', 'On the practice set day'],
+      ]
     }
-    return [`## ${t.name} (${d})`, 'Signal (words in a problem that point to this pattern):', 'Core idea in one sentence:', 'Template from memory (write it without looking, then compare and fix):', '', 'Time: ___  Space: ___', 'Trap to watch for:', 'Problems (name / alone, hint or walkthrough / key insight in one line):', '- ', '- '].join('\n')
+    const own = (L.sections || []).length
+    return [
+      ['Pattern name and date', '1 line', 'When you start'],
+      ['Signals: words in a problem that point to this pattern', '3 lines (2 or 3 short bullets)', 'After "When to use it"'],
+      ['Core idea in one sentence, no code', '2 lines', 'After "The core idea"'],
+      ...(own ? [['One rule from each of the lesson\'s own sections', `1 line each (${own})`, 'At the end of each section']] : []),
+      ['Every Your turn you missed, and why', '1 line each, leave 4', 'During part 2'],
+      ['Time and space, each with a one-line reason', '2 lines', 'After "Time and space"'],
+      ['The trap you are most likely to fall into', '2 lines', 'After "Common mistakes"'],
+      ['The Python template, written from memory with the lesson closed. Then compare and circle what you got wrong.', '12 to 15 lines (about a third of the page)', 'Last thing in part 2. Not while reading.'],
+      ['Problems: name / alone, hint or walkthrough / the key insight', '1 line each, leave 6', 'On problem days, as you finish each one'],
+    ]
   }
   function notesGuide(t) {
-    const closed = LC.load('lc.notesguide.closed', false)
-    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">copy this onto paper; each section also ends with a <b>Write down</b> prompt</span></summary>
+    const closed = LC.load('lc.notesguide.closed', false), DS = t.group === 'Data Science'
+    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">on paper; each section also ends with a <b>Write down</b> reminder</span></summary>
+      <p class="small">Start each ${DS ? 'topic' : 'pattern'} on a fresh page. All of it fits on <b>about one notebook page</b>${DS ? '' : ', and a third of that is the template'}. You fill it in as you go, not all at once.</p>
+      <table class="notes-tpl small"><thead><tr><th>Write</th><th>Room to leave</th><th>When</th></tr></thead><tbody>
+        ${noteRows(t).map(([w, r, n]) => `<tr><td>${esc(w)}</td><td>${esc(r)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>
       <ul class="small">
         <li><b>Your own words only.</b> If you copy a sentence from the lesson, you haven't learned it yet.</li>
-        <li><b>Mistakes beat facts.</b> A Your turn answer you got wrong, and why, is the most useful line you can write.</li>
-        <li><b>Short.</b> About half a page per lesson. You reread it on Sundays and the night before an interview.</li>
-        ${t.group === 'Data Science' ? '<li><b>Write the rule, then one example with numbers</b> (e.g. "SD of 2, 4, 4, 4, 5, 5, 7, 9 is 2").</li>' : '<li><b>The template is the test.</b> Write it from memory at the end; whatever you couldn\'t write, reread.</li>'}
-      </ul>
-      <pre class="notes-tpl">${esc(noteTemplate(t))}</pre></details>`
+        <li><b>Mistakes beat facts.</b> A Your turn you got wrong, and why, is the most useful line you can write.</li>
+        ${DS ? '<li><b>Rule, then an example with numbers</b> (e.g. "SD of 2, 4, 4, 4, 5, 5, 7, 9 is 2").</li>' : '<li><b>The template is the test.</b> Whatever you couldn\'t write from memory, reread that part.</li>'}
+        <li>You reread this page on Sundays and the night before an interview.</li>
+      </ul></details>`
   }
 
   function pageLesson(key, jump) {

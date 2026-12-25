@@ -398,7 +398,11 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .notes-guide { margin: 8px 0 18px; }
 .notes-guide summary { cursor: pointer; }
 .notes-guide ul { margin: 10px 0; padding-left: 20px; }
-.notes-tpl { background: var(--panel2); border-radius: 8px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; margin: 8px 0; }
+.notes-tpl { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.notes-tpl th, .notes-tpl td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border, #444); }
+.notes-tpl th { font-weight: 600; }
+.notes-tpl td:nth-child(2) { white-space: nowrap; font-weight: 600; }
+@media (max-width: 640px) { .notes-tpl td:nth-child(2) { white-space: normal; } }
 
 .note-prompt { margin: 14px 0 4px; padding: 8px 12px; border-left: 3px solid var(--link); background: var(--panel2); border-radius: 6px; font-size: 14px; }
 .note-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; background: var(--link); color: #fff; border-radius: 4px; padding: 1px 6px; margin-right: 8px; vertical-align: 1px; }
