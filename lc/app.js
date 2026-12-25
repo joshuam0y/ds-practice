@@ -1050,6 +1050,7 @@
     // One-off changes. Dec 24: Josh did the arrays lesson but not the Statistics lesson, so it moves to Dec 25
     // and its practice set moves to Dec 27 (in place of SQL 50, which starts next week).
     const ONE_OFF = {
+      '2026-12-24': () => [T('code', 120, `${tname}: lesson part 1 (When to use it to the worked example)`, L, 'Done: 2 hours on the arrays lesson. The Statistics lesson moved to Dec 25.')],
       '2026-12-25': () => [P2(60), dataLesson(60), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy problem, if there is time. If not, it moves to tomorrow.')],
       '2026-12-27': () => [breakDays[3][0], drill(data, 45, `${data.name}: practice set`), breakDays[3][2]],
     }
