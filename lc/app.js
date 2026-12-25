@@ -157,8 +157,7 @@
     return `<div class="plist">${ids.map((id) => PROBLEM[id]).filter(Boolean).map((p) => `<a class="prow" href="#/p/${p.id}">${statusIcon(p.id)}<span class="pnum">${p.num}.</span><span class="ptitle">${esc(p.title)}${p.concept ? ` <span class="badge soft">${esc(p.concept)}</span>` : ''}</span>${diffTag(p.difficulty)}</a>`).join('')}</div>`
   }
 
-  // Note-taking: a fill-in template per lesson, added to that day's Notes box on the week page
-  const todayKey = () => { const d = new Date(); return `lc.notes.${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  // Note-taking (on paper): a fill-in template per lesson, shown at the top of each lesson
   function noteTemplate(t) {
     const L = t.lesson || {}, d = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     if (t.group === 'Data Science') {
@@ -167,23 +166,16 @@
     }
     return [`## ${t.name} (${d})`, 'Signal (words in a problem that point to this pattern):', 'Core idea in one sentence:', 'Template from memory (write it without looking, then compare and fix):', '', 'Time: ___  Space: ___', 'Trap to watch for:', 'Problems (name / alone, hint or walkthrough / key insight in one line):', '- ', '- '].join('\n')
   }
-  function addNoteTemplate(t) {
-    const key = todayKey(), cur = LC.load(key, ''), tpl = noteTemplate(t)
-    if (cur.includes(tpl.split('\n')[0])) return 'Already in today\'s Notes.'
-    LC.save(key, (cur.trim() ? cur.replace(/\s+$/, '') + '\n\n' : '') + tpl + '\n')
-    return 'Added to today\'s Notes on the This week page.'
-  }
   function notesGuide(t) {
     const closed = LC.load('lc.notesguide.closed', false)
-    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">a template for today's Notes; each section also ends with a <b>Write down</b> prompt</span></summary>
+    return `<details class="card notes-guide" ${closed ? '' : 'open'}><summary><b>What to write down</b> <span class="muted small">copy this onto paper; each section also ends with a <b>Write down</b> prompt</span></summary>
       <ul class="small">
         <li><b>Your own words only.</b> If you copy a sentence from the lesson, you haven't learned it yet.</li>
         <li><b>Mistakes beat facts.</b> A Your turn answer you got wrong, and why, is the most useful line you can write.</li>
         <li><b>Short.</b> About half a page per lesson. You reread it on Sundays and the night before an interview.</li>
         ${t.group === 'Data Science' ? '<li><b>Write the rule, then one example with numbers</b> (e.g. "SD of 2, 4, 4, 4, 5, 5, 7, 9 is 2").</li>' : '<li><b>The template is the test.</b> Write it from memory at the end; whatever you couldn\'t write, reread.</li>'}
       </ul>
-      <pre class="notes-tpl">${esc(noteTemplate(t))}</pre>
-      <div class="sq-row"><button class="btn btn-sm btn-primary" id="notes-add">Add to today's Notes</button><a class="btn btn-sm" href="#/week">Open today's Notes</a><span class="muted small" id="notes-msg"></span></div></details>`
+      <pre class="notes-tpl">${esc(noteTemplate(t))}</pre></details>`
   }
 
   function pageLesson(key, jump) {
@@ -258,7 +250,6 @@
       const box = document.getElementById(`ans-${b.dataset.reveal}`); box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show answer' : 'Hide answer' }))
     const ng = app.querySelector('.notes-guide')
     ng.addEventListener('toggle', () => LC.save('lc.notesguide.closed', !ng.open))
-    app.querySelector('#notes-add').addEventListener('click', () => { app.querySelector('#notes-msg').textContent = addNoteTemplate(t) })
     if (L.quiz) wireQuiz(app, L.quiz)
     app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
     if (jump) setTimeout(() => document.getElementById(`sec-${jump}`)?.scrollIntoView(), 50)
@@ -1044,7 +1035,7 @@
         T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'A full timed test shaped like real screening tests for this role. No notes. When it ends, read the explanation for every miss.')],
       [T('code', 60, 'Redo this week\'s misses', '#/review', 'Redo every problem you missed this week from a blank editor.'),
         missed(45),
-        T('code', 20, 'Reread your notes for the week', '#/week', 'Skim this week\'s Notes boxes (use the day buttons above). Star anything you still can\'t explain without looking.')],
+        T('code', 20, 'Reread your notes for the week', '#/week', 'Skim this week\'s paper notes. Star anything you still can\'t explain without looking.')],
     ]
     const schoolDays = [
       [P1(60), dataLesson(45)],
@@ -1056,6 +1047,13 @@
       [T('code', 45, 'Redo this week\'s misses', '#/review', 'Redo the problems you missed this week.'), missed(45)],
     ]
     const idx = SPECIAL[k] ?? (date.getDay() + 6) % 7
+    // One-off changes. Dec 24: Josh did the arrays lesson but not the Statistics lesson, so it moves to Dec 25
+    // and its practice set moves to Dec 27 (in place of SQL 50, which starts next week).
+    const ONE_OFF = {
+      '2026-12-25': () => [P2(60), dataLesson(60), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy problem, if there is time. If not, it moves to tomorrow.')],
+      '2026-12-27': () => [breakDays[3][0], drill(data, 45, `${data.name}: practice set`), breakDays[3][2]],
+    }
+    if (ONE_OFF[k]) return ONE_OFF[k]()
     // Short days: Josh only has 2 hours, so use the 2-hour version of that day
     const SHORT = { '2026-12-24': true }
     return (school || SHORT[k] ? schoolDays : breakDays)[idx]
@@ -1075,10 +1073,9 @@
     const sd = days[sel], list = tasks(sel)
     const isToday = iso(sd) === iso(today)
     const total = list.reduce((a, t) => a + t.min, 0)
-    const carry = sel > 0 && iso(sd) <= iso(today) ? tasks(sel - 1).filter((t, j) => !st[`${sel - 1}.${j}`] && !t.href.startsWith('#/week')) : []
+    const carry = sel > 0 && iso(sd) <= iso(today) ? tasks(sel - 1).filter((t, j) => !st[`${sel - 1}.${j}`] && !t.href.startsWith('#/week') && !list.some((x) => x.text === t.text)) : []
     const weekMin = days.reduce((a, _, i) => a + tasks(i).reduce((b, t) => b + t.min, 0), 0)
     const range = `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-    const noteKey = `lc.notes.${iso(sd)}`
     shell('week', `<section class="wk">
       <div class="wk-head"><div><div class="eyebrow">${offset ? (offset > 0 ? `${offset === 1 ? 'Next week' : `In ${offset} weeks`}` : 'Past week') : 'This week'}</div><h1>${esc(range)}</h1>
         <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
@@ -1086,7 +1083,7 @@
       <details class="card wk-help"><summary><b>How this works</b> <span class="muted small">(read once)</span></summary>
         <ol><li>Each day has 1 to 3 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
         <li>Tick the box when a block is done. Ran out of time? Unfinished blocks show at the top of the next day: do those first and drop that day's last block. Going slow is fine; skipping notes is not.</li>
-        <li>Take notes in the <b>Notes</b> box below (saved on this computer) or on paper. Note time is already inside each block.</li>
+        <li>Take notes on paper. Each lesson has a "What to write down" template at the top and a <b>Write down</b> prompt after each section. Note time is already inside each block.</li>
         <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li></ol></details>
       <div class="wk-strip">${days.map((d, i) => {
         const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
@@ -1099,22 +1096,9 @@
             <span class="wk-tag ${t.kind}">${KIND[t.kind]}</span><span class="wk-text">${esc(t.text)}</span><span class="muted small">${fmtMin(t.min)}</span>
             <a class="btn btn-sm btn-primary" href="${esc(t.href)}" ${t.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Go${t.href.startsWith('http') ? ' &#8599;' : ''}</a></label>
             <div class="wk-how">${inline(t.how)}</div></div>` }).join('')}
-        ${list.length ? `<div class="wk-notes"><label for="wk-notes"><b>Notes</b> <span class="muted small">for ${esc(sd.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}, saved automatically</span></label>
-          <div class="sq-row"><button class="btn btn-sm" id="wk-tpl">Add note templates for ${isToday ? 'today\'s' : 'this day\'s'} lessons</button><span class="muted small">Each lesson also has a "What to write down" box at the top.</span></div>
-          <textarea id="wk-notes" rows="5" placeholder="Key ideas in your own words, the signal for each pattern, and every mistake you made.">${esc(load(noteKey, ''))}</textarea></div>` : ''}
       </div>
       </section>`)
     app.querySelectorAll('.wk-task input').forEach((b) => b.addEventListener('change', () => { st[b.dataset.id] = b.checked; save(skey, st); route() }))
-    const notes = app.querySelector('#wk-notes')
-    if (notes) notes.addEventListener('input', () => save(noteKey, notes.value))
-    const tplBtn = app.querySelector('#wk-tpl')
-    if (tplBtn) tplBtn.addEventListener('click', () => {
-      const keys = [...new Set(list.map((x) => (x.href.match(/#\/learn\/(\w+)/) || x.href.match(/topic=(\w+)/) || [])[1]).filter((k) => k && TOPIC[k]))]
-      let text = notes.value.replace(/\s+$/, '')
-      for (const k of keys) { const tpl = noteTemplate(TOPIC[k]); if (!text.includes(tpl.split('\n')[0])) text += (text ? '\n\n' : '') + tpl }
-      notes.value = text + '\n'; save(noteKey, notes.value); notes.focus()
-      tplBtn.textContent = keys.length ? 'Templates added' : 'No lessons on this day'
-    })
   }
 
   // ---------- Router ----------
