@@ -1031,9 +1031,13 @@
 
   // ---------- This week (a light weekly checklist) ----------
 
-  const WEEK_TOPICS = [['2026-12-21', 'arrays_hashing'], ['2026-12-28', 'two_pointers'], ['2027-01-04', 'sliding_window'], ['2027-01-11', 'stack'],
-    ['2027-01-18', 'binary_search'], ['2027-01-25', 'linked_list'], ['2027-02-01', 'trees'], ['2027-02-08', 'heap'], ['2027-02-15', 'graphs'],
-    ['2027-02-22', 'dp_1d'], ['2027-03-01', 'backtracking'], ['2027-03-08', 'intervals'], ['2027-03-15', 'greedy'], ['2027-03-22', 'dp_2d']]
+  // Dec 26 (Josh: needs more time per session): the big patterns get two weeks. Week 1 is the lesson and the first
+  // problems, week 2 (phase 2) is new Mediums. Every coding block is one problem, so each gets 45 to 90 minutes.
+  const WEEK_TOPICS = [['2026-12-21', 'arrays_hashing'], ['2026-12-28', 'arrays_hashing', 2], ['2027-01-04', 'two_pointers'],
+    ['2027-01-11', 'sliding_window'], ['2027-01-18', 'stack'], ['2027-01-25', 'binary_search'],
+    ['2027-02-01', 'linked_list'], ['2027-02-08', 'linked_list', 2], ['2027-02-15', 'trees'], ['2027-02-22', 'trees', 2],
+    ['2027-03-01', 'heap'], ['2027-03-08', 'graphs'], ['2027-03-15', 'graphs', 2], ['2027-03-22', 'dp_1d'], ['2027-03-29', 'dp_1d', 2],
+    ['2027-04-05', 'backtracking'], ['2027-04-12', 'intervals'], ['2027-04-19', 'greedy'], ['2027-04-26', 'dp_2d'], ['2027-05-03', 'dp_2d', 2]]
   // Data topic rotates weekly (Statistics, Probability, A/B), and so does the role topic. Each points at its lesson
   // and its practice sets, so every task has a real place to go.
   const DATA_ROTATION = [
@@ -1057,15 +1061,15 @@
   const mondayOf = (d) => { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m }
   function weekInfo(mon) {
     const key = iso(mon)
-    let topic = WEEK_TOPICS[0][1]
-    for (const [d, t] of WEEK_TOPICS) if (key >= d) topic = t
+    let topic = WEEK_TOPICS[0][1], phase = 1
+    for (const [d, t, ph] of WEEK_TOPICS) if (key >= d) { topic = t; phase = ph || 1 }
     const n = Math.round((mon - new Date('2026-12-21T12:00:00')) / 6048e5)
     const r = ((n % 3) + 3) % 3
     let prev = topic
     for (const [d, t] of WEEK_TOPICS) if (key > d && t !== topic) prev = t
     const ws = WORKSHOPS[((n % WORKSHOPS.length) + WORKSHOPS.length) % WORKSHOPS.length]
     const extra = EXTRA_DATA[((n % EXTRA_DATA.length) + EXTRA_DATA.length) % EXTRA_DATA.length]
-    return { key, topic, tname: TOPIC[topic]?.name || topic, prev, pname: TOPIC[prev]?.name || prev, data: DATA_ROTATION[r], role: ROLE_ROTATION[r], ws, extra }
+    return { key, topic, phase, tname: TOPIC[topic]?.name || topic, prev, pname: TOPIC[prev]?.name || prev, data: DATA_ROTATION[r], role: ROLE_ROTATION[r], ws, extra }
   }
   const LESSON_HOW = 'Read one section at a time and do each Write down box. Try every Your turn before showing the answer, then the Quick check. The practice set is on a later day. Stop when time is up and continue there next time.'
   const T = (kind, min, text, href, how) => ({ kind, min, text, href, how })
@@ -1089,23 +1093,25 @@
     const dataLesson = (min) => T('data', min, `${data.name}: lesson (reading only)`, `#/learn/${data.key}`, 'One section at a time, with each Write down box. Try every Your turn before showing the answer. No practice set today. Stop when time is up and continue there next time.')
     // Break: about 4 hours a day (mornings). School (from Jan 13): about 2.5 hours. Practice only.
     const easy1 = (min) => T('code', min, `${tname}: first Easy problem`, P, 'Just the first Easy problem. 20 min before a hint, then hints one at a time. Write one line: the signal that pointed to the pattern.')
+    // One problem per coding block (Dec 26). Next unsolved in list order, which runs easiest first.
+    const one = (min, label, how) => T('code', min, `${tname}: ${label}`, P, how || 'One problem, the next unsolved one in the list. Take the whole block: 20 to 25 min before a hint, then hints one at a time, then Learn this problem if still stuck. When it passes, read the solution walkthrough and write one line: the signal that pointed to the pattern. Done early? Start the next one.')
+    const med = (min, label = '1 new Medium') => one(min, label, 'The next unsolved Medium. No hints for the first 25 min. Stuck after that? Hints, then Guided mode. When it passes, read the walkthrough and write the one idea that cracked it. Done early? Start the next Medium.')
     const siteSql = (n, min) => !sqlSite ? T('sql', min, `LeetCode SQL 50: next ${n + 1} problems`, SQL50, `Open SQL 50 on LeetCode (sign in) and do the next ${n + 1} in order. Finished all 50? Do HackerRank's SQL track (Aggregation, Basic Join, Advanced Join) instead.`) : T('sql', min, `Site SQL: ${n} problem${n > 1 ? 's' : ''}`, '#/problems?topic=sql', 'SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.')
-    const prevNew = (n, min) => T('code', min, `${w.pname}: ${n} new problem${n > 1 ? 's' : ''} (keeps last week's pattern fresh)`, `#/problems?topic=${w.prev}`, 'Pick problems you have NOT done yet, next unsolved first. Name the pattern out loud before you code. 25 min before a hint.')
+    const prevNew = (n, min) => w.prev === w.topic ? one(min, '1 more problem') : T('code', min, `${w.pname}: 1 new problem (keeps the last pattern fresh)`, `#/problems?topic=${w.prev}`, 'Pick a problem you have NOT done yet, next unsolved first. Name the pattern out loud before you code. 25 min before a hint.')
     const wsTopic = TOPIC[w.ws], wsName = wsTopic?.name || w.ws, wsHasProbs = (wsTopic?.order || wsTopic?.problems || []).length > 0
     const workshop = (min) => T('code', min, `Coding workshop: ${wsName}`, `#/learn/${w.ws}`, 'A new skill for online assessments (CodeSignal, LeetCode, HackerRank). Read it one section at a time with notes, do every Your turn and the Quick check, and run every code example yourself.')
     const wsProbs = (min) => wsHasProbs
       ? T('code', min, `Coding workshop: first ${wsName} problems`, `#/problems?topic=${w.ws}`, 'Use the new skill right away: the first 2 problems, Easy first. Guided mode after 20 min stuck.')
-      : T('code', min, `${tname}: 2 new problems`, P, 'Problems from this week\'s pattern you have NOT done yet. Name the pattern before you code.')
+      : one(min, '1 new problem')
     const extraLesson = (min) => T('data', min, `${TOPIC[w.extra]?.name || w.extra}: lesson and its exercises`, `#/learn/${w.extra}`, 'New data coding skills. One section at a time with notes; do every exercise and playground task. This lesson comes back every other Sunday: continue from where you stopped, so each time is new material.')
+    const p2 = w.phase === 2
     const breakDays = [
-      [P1(80), dataLesson(70), sql50(3, 45), prevNew(1, 45)],
-      [P2(70), easy1(50), drill(data, 50, `${data.name}: practice set`), siteSql(2, 45)],
-      [T('code', 80, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint. After each, one line in your notes: the signal.'),
-        roleLesson(75), sql50(3, 45), prevNew(1, 30)],
-      [T('code', 90, `${tname}: 1 Easy + your first Medium`, P, 'Warm up with an Easy, then the first Medium. Stuck 20 min on the Medium? Turn on Guided mode, that is what it is for.'),
+      [p2 ? med(80) : P1(80), dataLesson(70), sql50(3, 45), prevNew(1, 45)],
+      [p2 ? med(70) : P2(70), p2 ? one(50, '1 new problem') : easy1(50), drill(data, 50, `${data.name}: practice set`), siteSql(2, 45)],
+      [p2 ? med(80) : one(80, '1 new problem'), roleLesson(75), sql50(3, 45), prevNew(1, 30)],
+      [p2 ? med(90) : one(90, '1 new problem'),
         drill(role, 45, `${role.name}: practice set`), drill(data, 45, `${data.name}: practice set 2`), siteSql(2, 45)],
-      [T('code', 75, `${tname}: 1 Medium`, P, 'One Medium, no hints for the first 20 min.'),
-        T('code', 60, `${tname}: 1 more Medium (Guided mode is fine)`, P, 'The next Medium. Use Guided mode after 15 min stuck; the goal is seeing one more variation of the pattern.'),
+      [p2 ? med(75) : med(75, 'first Medium'), med(60, p2 ? '1 more Medium (Guided mode is fine)' : 'keep going on the Medium, or start the next one'),
         sql50(5, 60), siteSql(2, 45)],
       [T('mock', 45, 'Timed coding mock: 2 problems', '#/mock', 'Timer on, no hints, like a real online assessment. Afterwards, note what slowed you down.'),
         T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'A full timed test shaped like real screening tests for this role. No notes. When it ends, read the explanation for every miss.'),
@@ -1113,11 +1119,11 @@
       [workshop(90), wsProbs(75), extraLesson(60)],
     ]
     const schoolDays = [
-      [P1(60), dataLesson(50), sql50(2, 30)],
-      [P2(50), easy1(40), drill(data, 45, `${data.name}: practice set`)],
-      [T('code', 70, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint.'), roleLesson(60), siteSql(1, 25)],
-      [T('code', 75, `${tname}: 1 Easy + first Medium`, P, 'Easy first, then the Medium. Guided mode after 20 min stuck.'), sql50(3, 45), drill(role, 30, `${role.name}: practice set`)],
-      [T('code', 60, `${tname}: 1 Medium`, P, 'No hints for the first 20 min.'), drill(data, 30, `${data.name}: practice set 2`), siteSql(2, 45)],
+      [p2 ? med(60) : P1(60), dataLesson(50), sql50(2, 30)],
+      [p2 ? med(50) : P2(50), p2 ? one(40, '1 new problem') : easy1(40), drill(data, 45, `${data.name}: practice set`)],
+      [p2 ? med(70) : one(70, '1 new problem'), roleLesson(60), siteSql(1, 25)],
+      [p2 ? med(75) : one(75, '1 new problem'), sql50(3, 45), drill(role, 30, `${role.name}: practice set`)],
+      [p2 ? med(60) : med(60, 'first Medium'), drill(data, 30, `${data.name}: practice set 2`), siteSql(2, 45)],
       [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.'), sql50(2, 30)],
       [workshop(75), wsProbs(45), extraLesson(30)],
     ]
@@ -1129,6 +1135,8 @@
       '2026-12-25': () => [P2(60), dataLesson(60), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy problem, if there is time. If not, it moves to tomorrow.')],
       // Dec 26 also takes the Statistics practice set moved from Dec 25
       '2026-12-26': () => [breakDays[2][0], roleLesson(75), drill(data, 50, `${data.name}: practice set`), sql50(3, 45)],
+      // Dec 27: Josh asked for 20 min on problem 73, at the end of the day
+      '2026-12-27': () => [...breakDays[6], T('code', 20, 'Finish problem 73: Same Letters, Different Order', '#/p/same-letter-mix', 'Pick up where you left off on problem 73. Stuck? Ask the AI tutor or open the next hint.')],
     }
     if (ONE_OFF[k]) return ONE_OFF[k]()
     // Short days: Josh only has 2 hours, so use the 2-hour version of that day
@@ -1155,7 +1163,7 @@
     const range = `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
     shell('week', `<section class="wk">
       <div class="wk-head"><div><div class="eyebrow">${offset ? (offset > 0 ? `${offset === 1 ? 'Next week' : `In ${offset} weeks`}` : 'Past week') : 'This week'}</div><h1>${esc(range)}</h1>
-        <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
+        <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a>${w.phase === 2 ? " (week 2: new Mediums)" : ""} · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
         <div class="wk-nav"><a class="btn" href="#/week?w=${(offset || 0) - 1}" title="Previous week">&larr;</a>${offset ? '<a class="btn" href="#/week">Today</a>' : ''}<a class="btn" href="#/week?w=${(offset || 0) + 1}" title="Next week">&rarr;</a></div></div>
       <details class="card wk-help"><summary><b>How this works</b> <span class="muted small">(read once)</span></summary>
         <ol><li>Do it in the morning. Break days are about 4 hours, school days about 2.5. Sundays are a coding skill workshop: a new skill every week. Each day has 3 or 4 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
@@ -1266,5 +1274,6 @@
     const st = status()
     return TOPIC[p.topic].order.map((x) => PROBLEM[x]).map((q) => `${q.num}. ${q.title} (${q.difficulty}${st[q.id] ? `, ${st[q.id]}` : ''})${q.id === id ? '  <- current' : ''}`).join('\n')
   }
-  LC.app = { PROBLEMS, TOPICS, route, context, related, topicIndex }
+  const planFor = (date) => dayTasks(date, weekInfo(mondayOf(date)))
+  LC.app = { PROBLEMS, TOPICS, route, context, related, topicIndex, planFor }
 })()
