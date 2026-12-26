@@ -426,5 +426,5 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .vz-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-right: 2px; }
 /* Visualizer code: wrap long lines (comments) instead of hiding them off the right edge */
 .vz-code pre.code .cl { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-.vz-code pre.code.numbered .cl { padding-left: calc(2.2em + 12px); text-indent: calc(-2.2em - 12px); }
+.vz-code pre.code { --gut: calc(2.2em + 12px); }
 .vz-code pre.code code { white-space: normal; }

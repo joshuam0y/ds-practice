@@ -102,7 +102,10 @@ LC.highlight = (code, lang = 'python') => {
 }
 LC.codeBlock = (code, lang = 'python', opts = {}) => {
   const lines = LC.highlight(code, lang).split('\n')
-  const body = lines.map((l, i) => `<span class="cl${opts.line === i + 1 ? ' cl-on' : ''}" data-ln="${i + 1}">${l || ' '}</span>`).join('\n')
+  const raw = code.split('\n')
+  // wrap: a wrapped line continues under its own code, not at the left edge (hanging indent per line)
+  const hang = (i) => { if (!opts.wrap) return ''; const n = (raw[i] || '').match(/^ */)[0].length + 4; return ` style="padding-left:calc(var(--gut) + ${n}ch);text-indent:calc(-1 * (var(--gut) + ${n}ch))"` }
+  const body = lines.map((l, i) => `<span class="cl${opts.line === i + 1 ? ' cl-on' : ''}" data-ln="${i + 1}"${hang(i)}>${l || ' '}</span>`).join('\n')
   return `<pre class="code${opts.numbers ? ' numbered' : ''}"><code>${body}</code></pre>`
 }
 

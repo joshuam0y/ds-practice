@@ -149,7 +149,7 @@
       el.innerHTML = `<div class="vz" tabindex="0">
         <div class="vz-head"><b>${esc(visual.title)}</b><span class="vz-count">Step ${at + 1} of ${frames.length}</span></div>
         <div class="vz-body">
-          ${visual.code ? `<div class="vz-code">${LC.codeBlock(visual.code, 'python', { line: f.line, numbers: true })}</div>` : ''}
+          ${visual.code ? `<div class="vz-code">${LC.codeBlock(visual.code, 'python', { line: f.line, numbers: true, wrap: true })}</div>` : ''}
           <div class="vz-stage">${givenHtml(visual.given)}<div class="vz-panels">${(f.panels || []).map(panelHtml).join('')}</div>
             ${varsHtml(f, frames[at - 1])}
             <div class="vz-note">${LC.inline(f.note)}</div></div>
