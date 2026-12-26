@@ -1027,10 +1027,14 @@
     { name: 'Machine learning', who: 'data scientist', key: 'ds_ml', drill: 'ml', role: 'role-ml' },
     { name: 'Data engineering', who: 'data engineer', key: 'ds_de', drill: 'de', role: 'role-de' },
     { name: 'pandas', who: 'data analyst', key: 'pandas', drill: 'pandas', role: 'role-da' }]
+  // Sunday coding skill workshop: a new skill every week, for CodeSignal / LeetCode / HackerRank style assessments
+  const WORKSHOPS = ['approach', 'big_o', 'recursion', 'python_toolkit', 'tries', 'bit_manipulation', 'math_geometry', 'advanced_graphs']
+  // Sunday data lesson outside the weekly rotation
+  const EXTRA_DATA = ['sql', 'ds_numpy']
   const SQL50 = 'https://leetcode.com/studyplan/top-sql-50/'
   const SCHOOL_START = '2027-01-13'
   // The plan starts on Thu, Dec 24, so those four days run the first four days of a normal week
-  const SPECIAL = { '2026-12-24': 0, '2026-12-25': 1, '2026-12-26': 2, '2026-12-27': 3 }
+  const SPECIAL = { '2026-12-24': 0, '2026-12-25': 1, '2026-12-26': 2, '2026-12-27': 6 }
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const mondayOf = (d) => { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m }
   function weekInfo(mon) {
@@ -1039,7 +1043,11 @@
     for (const [d, t] of WEEK_TOPICS) if (key >= d) topic = t
     const n = Math.round((mon - new Date('2026-12-21T12:00:00')) / 6048e5)
     const r = ((n % 3) + 3) % 3
-    return { key, topic, tname: TOPIC[topic]?.name || topic, data: DATA_ROTATION[r], role: ROLE_ROTATION[r] }
+    let prev = topic
+    for (const [d, t] of WEEK_TOPICS) if (key > d && t !== topic) prev = t
+    const ws = WORKSHOPS[((n % WORKSHOPS.length) + WORKSHOPS.length) % WORKSHOPS.length]
+    const extra = EXTRA_DATA[((n % EXTRA_DATA.length) + EXTRA_DATA.length) % EXTRA_DATA.length]
+    return { key, topic, tname: TOPIC[topic]?.name || topic, prev, pname: TOPIC[prev]?.name || prev, data: DATA_ROTATION[r], role: ROLE_ROTATION[r], ws, extra }
   }
   const LESSON_HOW = 'Read one section at a time and do each Write down box. Try every Your turn before showing the answer, then the Quick check. The practice set is on a later day. Stop when time is up and continue there next time.'
   const T = (kind, min, text, href, how) => ({ kind, min, text, href, how })
@@ -1054,35 +1062,43 @@
     const missed = (min) => T('data', min, 'Data: retry every question you missed', 'assessment.html#missed', 'Retries every multiple choice question you have missed so far, in a new order. Read the explanation again for any you still miss.')
     // Pacing (Dec 24 feedback: one lesson + problems in one sitting was too much). Each coding lesson is split over
     // two days: part 1 is reading through the worked example, part 2 is the Your turn drills and the Quick check.
-    // Problems start the day after, one or two at a time. Break days are about 2.5 hours, school days about 2.
+    // Problems start the day after, one or two at a time.
     const P1 = (min) => T('code', min, `${tname}: lesson part 1 (When to use it to the worked example)`, L, 'Read one section at a time and do the Write down box at the end of each before moving on. Stop at the worked example, even if you have time left. Out of time before that? Stop where you are; part 2 tomorrow starts from there.')
     const P2 = (min) => T('code', min, `${tname}: lesson part 2 (Your turn + Quick check)`, `${L}?sec=yourturn`, 'Skim yesterday\'s notes first (5 min). Then the Your turn drills on paper, the Quick check, and write the template from memory. Go lets you land on Your turn.')
     const dataLesson = (min) => T('data', min, `${data.name}: lesson (reading only)`, `#/learn/${data.key}`, 'One section at a time, with each Write down box. Try every Your turn before showing the answer. No practice set today. Stop when time is up and continue there next time.')
+    // Break: about 4 hours a day (mornings). School (from Jan 13): about 2.5 hours. Practice only.
+    const easy1 = (min) => T('code', min, `${tname}: first Easy problem`, P, 'Just the first Easy problem. 20 min before a hint, then hints one at a time. Write one line: the signal that pointed to the pattern.')
+    const siteSql = (n, min) => T('sql', min, `Site SQL: ${n} problem${n > 1 ? 's' : ''}`, '#/problems?topic=sql', 'SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.')
+    const prevNew = (n, min) => T('code', min, `${w.pname}: ${n} new problem${n > 1 ? 's' : ''} (keeps last week's pattern fresh)`, `#/problems?topic=${w.prev}`, 'Pick problems you have NOT done yet, next unsolved first. Name the pattern out loud before you code. 25 min before a hint.')
+    const wsTopic = TOPIC[w.ws], wsName = wsTopic?.name || w.ws, wsHasProbs = (wsTopic?.order || wsTopic?.problems || []).length > 0
+    const workshop = (min) => T('code', min, `Coding workshop: ${wsName}`, `#/learn/${w.ws}`, 'A new skill for online assessments (CodeSignal, LeetCode, HackerRank). Read it one section at a time with notes, do every Your turn and the Quick check, and run every code example yourself.')
+    const wsProbs = (min) => wsHasProbs
+      ? T('code', min, `Coding workshop: first ${wsName} problems`, `#/problems?topic=${w.ws}`, 'Use the new skill right away: the first 2 problems, Easy first. Guided mode after 20 min stuck.')
+      : T('code', min, `${tname}: 2 new problems`, P, 'Problems from this week\'s pattern you have NOT done yet. Name the pattern before you code.')
+    const extraLesson = (min) => T('data', min, `${TOPIC[w.extra]?.name || w.extra}: lesson and its exercises`, `#/learn/${w.extra}`, 'New data coding skills. One section at a time with notes; do every exercise and playground task. This lesson comes back every other Sunday: continue from where you stopped, so each time is new material.')
     const breakDays = [
-      [P1(70), dataLesson(60)],
-      [P2(60), T('code', 40, `${tname}: first Easy problem`, P, 'Just the first Easy problem. 20 min before a hint, then hints one at a time. Write one line: the signal that pointed to the pattern.'),
-        drill(data, 50, `${data.name}: practice set`)],
-      [T('code', 75, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint. After each, one line in your notes: the signal.'),
-        roleLesson(75)],
-      [T('code', 75, `${tname}: 1 Easy + your first Medium`, P, 'Warm up with an Easy, then the first Medium. Stuck 20 min on the Medium? Turn on Guided mode, that is what it is for.'),
-        sql50(3, 45), drill(role, 30, `${role.name}: practice set`)],
-      [T('code', 75, `${tname}: 1 Medium`, P, 'One Medium, no hints for the first 20 min. If you finish early, redo one from Review.'),
-        T('sql', 45, 'Site SQL: 2 problems', '#/problems?topic=sql', 'Two SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.'),
-        drill(data, 30, `${data.name}: practice set 2`)],
+      [P1(80), dataLesson(70), sql50(3, 45), prevNew(1, 45)],
+      [P2(70), easy1(50), drill(data, 50, `${data.name}: practice set`), siteSql(2, 45)],
+      [T('code', 80, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint. After each, one line in your notes: the signal.'),
+        roleLesson(75), sql50(3, 45), prevNew(1, 30)],
+      [T('code', 90, `${tname}: 1 Easy + your first Medium`, P, 'Warm up with an Easy, then the first Medium. Stuck 20 min on the Medium? Turn on Guided mode, that is what it is for.'),
+        drill(role, 45, `${role.name}: practice set`), drill(data, 45, `${data.name}: practice set 2`), siteSql(2, 45)],
+      [T('code', 75, `${tname}: 1 Medium`, P, 'One Medium, no hints for the first 20 min.'),
+        T('code', 60, `${tname}: 1 more Medium (Guided mode is fine)`, P, 'The next Medium. Use Guided mode after 15 min stuck; the goal is seeing one more variation of the pattern.'),
+        sql50(5, 60), siteSql(2, 45)],
       [T('mock', 45, 'Timed coding mock: 2 problems', '#/mock', 'Timer on, no hints, like a real online assessment. Afterwards, note what slowed you down.'),
-        T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'A full timed test shaped like real screening tests for this role. No notes. When it ends, read the explanation for every miss.')],
-      [T('code', 60, 'Redo this week\'s misses', '#/review', 'Redo every problem you missed this week from a blank editor.'),
-        missed(45),
-        T('code', 20, 'Reread your notes for the week', '#/week', 'Skim this week\'s paper notes. Star anything you still can\'t explain without looking.')],
+        T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'A full timed test shaped like real screening tests for this role. No notes. When it ends, read the explanation for every miss.'),
+        sql50(3, 45), prevNew(1, 45)],
+      [workshop(90), wsProbs(75), extraLesson(60)],
     ]
     const schoolDays = [
-      [P1(60), dataLesson(45)],
-      [P2(45), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy. 20 min before a hint.'), drill(data, 30, `${data.name}: practice set`)],
-      [T('code', 60, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint.'), roleLesson(45)],
-      [T('code', 60, `${tname}: 1 Easy + first Medium`, P, 'Easy first, then the Medium. Guided mode after 20 min stuck.'), sql50(3, 45)],
-      [T('code', 60, `${tname}: 1 Medium`, P, 'No hints for the first 20 min.'), drill(role, 30, `${role.name}: practice set`), T('sql', 30, 'Site SQL: 1 problem', '#/problems?topic=sql', 'One SQL problem on this site.')],
-      [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.')],
-      [T('code', 45, 'Redo this week\'s misses', '#/review', 'Redo the problems you missed this week.'), missed(45)],
+      [P1(60), dataLesson(50), sql50(2, 30)],
+      [P2(50), easy1(40), drill(data, 45, `${data.name}: practice set`)],
+      [T('code', 70, `${tname}: 2 Easy problems`, P, 'The next 2 unsolved Easy problems. 25 min each before a hint.'), roleLesson(60), siteSql(1, 25)],
+      [T('code', 75, `${tname}: 1 Easy + first Medium`, P, 'Easy first, then the Medium. Guided mode after 20 min stuck.'), sql50(3, 45), drill(role, 30, `${role.name}: practice set`)],
+      [T('code', 60, `${tname}: 1 Medium`, P, 'No hints for the first 20 min.'), drill(data, 30, `${data.name}: practice set 2`), siteSql(2, 45)],
+      [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.'), sql50(2, 30)],
+      [workshop(75), wsProbs(45), extraLesson(30)],
     ]
     const idx = SPECIAL[k] ?? (date.getDay() + 6) % 7
     // One-off changes. Dec 24: Josh did the arrays lesson but not the Statistics lesson, so it moves to Dec 25
@@ -1090,7 +1106,8 @@
     const ONE_OFF = {
       '2026-12-24': () => [T('code', 120, `${tname}: lesson part 1 (When to use it to the worked example)`, L, 'Done: 2 hours on the arrays lesson. The Statistics lesson moved to Dec 25.')],
       '2026-12-25': () => [P2(60), dataLesson(60), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy problem, if there is time. If not, it moves to tomorrow.')],
-      '2026-12-27': () => [breakDays[3][0], drill(data, 45, `${data.name}: practice set`), breakDays[3][2]],
+      // Dec 26 also takes the Statistics practice set moved from Dec 25
+      '2026-12-26': () => [breakDays[2][0], roleLesson(75), drill(data, 50, `${data.name}: practice set`), sql50(3, 45)],
     }
     if (ONE_OFF[k]) return ONE_OFF[k]()
     // Short days: Josh only has 2 hours, so use the 2-hour version of that day
@@ -1120,7 +1137,7 @@
         <div class="muted small">Coding: <a href="#/learn/${w.topic}">${esc(w.tname)}</a> · Data: <a href="#/learn/${w.data.key}">${esc(w.data.name)}</a> · Role topic: <a href="#/learn/${w.role.key}">${esc(w.role.name)}</a> (${esc(w.role.who)}) · ${fmtMin(weekMin)} total</div></div>
         <div class="wk-nav"><a class="btn" href="#/week?w=${(offset || 0) - 1}" title="Previous week">&larr;</a>${offset ? '<a class="btn" href="#/week">Today</a>' : ''}<a class="btn" href="#/week?w=${(offset || 0) + 1}" title="Next week">&rarr;</a></div></div>
       <details class="card wk-help"><summary><b>How this works</b> <span class="muted small">(read once)</span></summary>
-        <ol><li>Each day has 1 to 3 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
+        <ol><li>Do it in the morning. Break days are about 4 hours, school days about 2.5. Sundays are a coding skill workshop: a new skill every week. Each day has 3 or 4 blocks. Click <b>Go</b> to land exactly where you need to be; the line under each block says what to do there.</li>
         <li>Tick the box when a block is done. Ran out of time? Unfinished blocks show at the top of the next day: do those first and drop that day's last block. Going slow is fine; skipping notes is not.</li>
         <li>Take notes on paper. Each lesson section ends with a <b>Write down</b> prompt saying what to note. Note time is already inside each block.</li>
         <li>Coding blocks prepare you for SWE / LeetCode-style interviews. Data blocks prepare you for data scientist, analyst and engineer screens (SQL, stats, A/B tests, ML).</li></ol></details>
@@ -1128,7 +1145,7 @@
         const n = tasks(i).length, c = doneCount(i), td = iso(d) === iso(today)
         return `<a href="#/week?w=${offset || 0}&day=${i}" class="wk-day ${i === sel ? 'sel' : ''} ${td ? 'today' : ''} ${n && c === n ? 'done' : ''}"><b>${names[i]}</b><span>${d.getDate()}</span><i>${!n ? '&ndash;' : c === n ? '&#10003;' : `${c}/${n}`}</i></a>` }).join('')}</div>
       <div class="card wk-card"><div class="wk-title"><h2>${isToday ? 'Today' : esc(sd.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</h2><span class="muted small">${fmtMin(total)}</span></div>
-        ${list.length ? '' : '<p class="muted">Nothing planned. Your plan starts Thu, Dec 24.</p>'}
+        ${list.length ? '' : `<p class="muted">${iso(sd) < '2026-12-24' ? 'Nothing planned. Your plan starts Thu, Dec 24.' : 'Nothing planned.'}</p>`}
         ${carry.length ? `<div class="wk-carry"><b>Left over from yesterday:</b> ${carry.map((t) => `<a href="${esc(t.href)}">${esc(t.text)}</a>`).join(', ')}. Do ${carry.length > 1 ? 'these' : 'this'} first, then drop today's last block if you run out of time.</div>` : ''}
         ${list.map((t, j) => { const id = `${sel}.${j}`, on = !!st[id]
           return `<div class="wk-item ${on ? 'on' : ''}"><label class="wk-task ${on ? 'on' : ''}"><input type="checkbox" data-id="${id}" ${on ? 'checked' : ''}>
