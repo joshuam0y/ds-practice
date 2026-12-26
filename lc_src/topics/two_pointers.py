@@ -156,7 +156,7 @@ Five steps instead of the 15 pairs brute force would check.""",
     ),
     visuals=[
         dict(title="Palindrome check", code=PAL_CODE, trace=trace_palindrome),
-        dict(title="Pair sum in a sorted array", code=PAIR_CODE, trace=trace_pair_sum),
+        dict(title="Pair sum in a sorted array", code=PAIR_CODE, trace=trace_pair_sum, given=dict(target=10)),
         dict(title="Fast and slow pointers: push zeros to the back", code=ZEROS_CODE, trace=trace_move_zeros),
     ],
     complexity="""- **Time O(n):** every step moves a pointer one place, and they can only move n times in total before they meet.

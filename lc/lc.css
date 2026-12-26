@@ -419,3 +419,12 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .syn-group { margin-top: 10px; }
 .syn-group > summary { cursor: pointer; padding: 6px 0; }
 .syn-h { margin: 14px 0 0; font-size: 15px; }
+.vz-given, .vz-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; }
+.vz-vars { margin: 10px 0 8px; }
+.vz-given code, .vz-vars code { padding: 3px 8px; border-radius: 6px; background: var(--panel2, #2a2a2a); border: 1px solid var(--border, #3a3a3a); }
+.vz-vars code.chg { border-color: #e0a800; background: rgba(224,168,0,.18); }
+.vz-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-right: 2px; }
+/* Visualizer code: wrap long lines (comments) instead of hiding them off the right edge */
+.vz-code pre.code .cl { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vz-code pre.code.numbered .cl { padding-left: calc(2.2em + 12px); text-indent: calc(-2.2em - 12px); }
+.vz-code pre.code code { white-space: normal; }

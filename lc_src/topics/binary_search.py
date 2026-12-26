@@ -198,9 +198,9 @@ Four checks instead of eleven. With speeds up to a billion it would be about 30 
         visual=2,
     ),
     visuals=[
-        dict(title="Template 1: exact match, the window shrinks", code=EXACT_CODE, trace=trace_exact),
-        dict(title="Template 2: first position that is >= target", code=LOWER_CODE, trace=trace_lower),
-        dict(title="Binary search on the answer", code=ANSWER_CODE, trace=trace_answer),
+        dict(title="Template 1: exact match, the window shrinks", code=EXACT_CODE, trace=trace_exact, given=dict(target=23)),
+        dict(title="Template 2: first position that is >= target", code=LOWER_CODE, trace=trace_lower, given=dict(target=3)),
+        dict(title="Binary search on the answer", code=ANSWER_CODE, trace=trace_answer, given=dict(h=8)),
     ],
     complexity="""- **Time O(log n):** each step halves the range. After k steps there are n / 2^k candidates left, which hits 1 when k = log2(n). For n = 1,000,000 that is about 20 steps.
 - **Binary search on the answer:** O(log(range) * cost of one check). For the eating speed problem that is O(n log m), where m is the biggest pile.

@@ -141,7 +141,7 @@ Answer 4. Every letter entered once and left at most once.""",
         visual=1,
     ),
     visuals=[
-        dict(title="Fixed window: best sum of 3 in a row", code=FIXED_CODE, trace=trace_fixed_window),
+        dict(title="Fixed window: best sum of 3 in a row", code=FIXED_CODE, trace=trace_fixed_window, given=dict(k=3)),
         dict(title="Variable window: grow, break, shrink", code=VAR_CODE, trace=trace_variable_window),
     ],
     complexity="""- **Time O(n):** `right` moves n times. `left` also only moves forward, at most n times in total, even though it moves inside a `while`. So the total work is about 2n steps.

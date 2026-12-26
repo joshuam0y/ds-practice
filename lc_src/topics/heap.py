@@ -186,7 +186,7 @@ Why a **min**-heap for the **largest** values? Because the thing we keep throwin
     ),
     visuals=[
         dict(title="Inside heapq: push bubbles up, pop sinks down", code=HEAP_CODE, trace=trace_heap),
-        dict(title="Keep the top k with a size-k min-heap", code=TOPK_CODE, trace=trace_topk),
+        dict(title="Keep the top k with a size-k min-heap", code=TOPK_CODE, trace=trace_topk, given=dict(k=3)),
     ],
     complexity="""- `heappush` and `heappop`: **O(log n)**, because a value moves at most one tree level per step and a heap of n items has about log2(n) levels.
 - `heap[0]` (peek): **O(1)**.

@@ -129,6 +129,16 @@
       frames.map((f, i) => `<tr class="${i === at ? 'on' : ''}${i > at ? ' later' : ''}" data-step="${i}"><td>${i + 1}</td>${keys.map((k) => `<td>${k in (f.vars || {}) ? esc(show(f.vars[k])) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`
   }
 
+  // Fixed inputs (like k = 3) stay on screen for every step
+  const givenHtml = (g) => (g && Object.keys(g).length ? `<div class="vz-given"><span class="vz-tag">Input</span>${Object.entries(g).map(([k, v]) => `<code>${esc(k)} = ${esc(show(v))}</code>`).join('')}</div>` : '')
+  // The current value of every variable, with the ones that just changed highlighted
+  function varsHtml(f, prev) {
+    const v = f.vars || {}, keys = Object.keys(v)
+    if (!keys.length) return ''
+    const pv = (prev && prev.vars) || {}
+    return `<div class="vz-vars"><span class="vz-tag">Variables</span>${keys.map((k) => `<code class="${prev && k in pv && show(pv[k]) !== show(v[k]) ? 'chg' : ''}">${esc(k)} = ${esc(show(v[k]))}</code>`).join('')}</div>`
+  }
+
   // Renders a visualizer into el and wires up Prev / Next / Play and the arrow keys when focused
   LC.mountVisual = (el, visual) => {
     let at = 0
@@ -140,7 +150,8 @@
         <div class="vz-head"><b>${esc(visual.title)}</b><span class="vz-count">Step ${at + 1} of ${frames.length}</span></div>
         <div class="vz-body">
           ${visual.code ? `<div class="vz-code">${LC.codeBlock(visual.code, 'python', { line: f.line, numbers: true })}</div>` : ''}
-          <div class="vz-stage"><div class="vz-panels">${(f.panels || []).map(panelHtml).join('')}</div>
+          <div class="vz-stage">${givenHtml(visual.given)}<div class="vz-panels">${(f.panels || []).map(panelHtml).join('')}</div>
+            ${varsHtml(f, frames[at - 1])}
             <div class="vz-note">${LC.inline(f.note)}</div></div>
         </div>
         <div class="vz-controls">

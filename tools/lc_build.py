@@ -326,7 +326,7 @@ def build_lesson(lesson, topic, errors):
             continue
         if not frames:
             errors.append(f"{where}: visual {i} has no frames")
-        visuals.append({"title": v["title"], "code": v.get("code", ""), "frames": frames})
+        visuals.append({"title": v["title"], "code": v.get("code", ""), "frames": frames, **({"given": v["given"]} if v.get("given") else {})})
     out["visuals"] = visuals
     check_dashes(where, out, errors)
     return out

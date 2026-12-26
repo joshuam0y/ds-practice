@@ -157,7 +157,7 @@ Notice that `start` means we never pick a number that comes before one we alread
     ),
     visuals=[
         dict(title="Subsets: the path grows and shrinks", code=SUBSETS_CODE, trace=trace_subsets),
-        dict(title="Combination sum with pruning", code=COMBO_CODE, trace=trace_combo),
+        dict(title="Combination sum with pruning", code=COMBO_CODE, trace=trace_combo, given=dict(target=7)),
     ],
     complexity="""Backtracking is exponential because the answers themselves are exponential in number:
 

@@ -248,7 +248,7 @@ All three give 17. They are the same idea written three ways.""",
     visuals=[
         dict(title="House robbing: the dp list filling left to right", code=ROB_CODE, trace=trace_rob),
         dict(title="Top-down: memoized recursion for stair climbing", code=MEMO_CODE, trace=trace_memo),
-        dict(title="Fewest coins: every cell tries every last coin", code=COIN_CODE, trace=trace_coins),
+        dict(title="Fewest coins: every cell tries every last coin", code=COIN_CODE, trace=trace_coins, given=dict(amount=8)),
     ],
     sections=[
         dict(heading="Why plain recursion is slow (and how the memo fixes it)",

@@ -87,10 +87,10 @@ def trace_prefix_count():
         add = counts.get(need, 0)
         total += add
         msg = (f"x = {x}, running = {running}. A subarray ending here sums to {k} when an earlier prefix equals {running} - {k} = {need}. "
-               + (f"The map has {need} {add} time(s), so add {add}. total = {total}." if add else f"{need} is not in the map, add nothing."))
+               + (f"Prefix {need} is in the map {add} time(s), so add {add}. total = {total}." if add else f"{need} is not in the map, add nothing."))
         frames.append(frame(msg, array(nums, "nums", {"i": i}, highlight=[i], done=list(range(i))),
                             hashmap(counts, "counts", highlight=[need] if add else []), line=7,
-                            vars={"x": x, "running": running, "total": total}))
+                            vars={"x": x, "running": running, "need (running - k)": need, "total": total}))
         counts[running] = counts.get(running, 0) + 1
         frames.append(frame(f"Record prefix {running} (now seen {counts[running]} time(s)).",
                             array(nums, "nums", {"i": i}, done=list(range(i + 1))), hashmap(counts, "counts", highlight=[running]),
@@ -168,9 +168,9 @@ If the answer were later in the list, the map keeps growing by one entry per ste
         visual=0,
     ),
     visuals=[
-        dict(title="Hash map pair search (one pass)", code=PAIR_CODE, trace=trace_pair_map),
+        dict(title="Hash map pair search (one pass)", code=PAIR_CODE, trace=trace_pair_map, given=dict(target=9)),
         dict(title="Prefix sums and an O(1) range query", code=PREFIX_CODE, trace=trace_prefix),
-        dict(title="Counting subarrays with a prefix-count map", code=COUNT_CODE, trace=trace_prefix_count),
+        dict(title="Counting subarrays with a prefix-count map", code=COUNT_CODE, trace=trace_prefix_count, given=dict(k=3)),
     ],
     complexity="""- **Time O(n):** one pass, and each dict or set operation is O(1) on average.
 - **Space O(n):** in the worst case the map holds every value.
