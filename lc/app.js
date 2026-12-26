@@ -158,6 +158,64 @@
   }
 
   // Note-taking (on paper): a fill-in template per lesson, shown at the top of each lesson
+
+  // ---------- Python syntax cards (lc/data/syntax.js) ----------
+  // For a pattern lesson, find every syntax card whose regex matches the template or a problem's reference solution.
+  // Cards that already matched an earlier pattern are "review"; the rest are new in this lesson.
+  const SYN = (window.LC_SYNTAX || []).map((c) => ({ ...c, rx: new RegExp(c.detect, 'm') }))
+  const topicCode = (t) => [t.lesson?.template || '', ...(t.problems || []).map((p) => p.solution || '')].join('\n')
+  const synCache = {}
+  // Basics that stay under "review" once seen, even when the template uses them
+  const SYN_BASIC = new Set(['for-in', 'aug-assign', 'unpack', 'multi-assign', 'truthy', 'in-op', 'while', 'type-hints', 'max-min', 'list-ops', 'range-step', 'class-solution'])
+  function syntaxFor(t) {
+    if (synCache[t.key]) return synCache[t.key]
+    const code = topicCode(t), tpl = t.lesson?.template || '', pats = TOPICS.filter((x) => x.group === 'Patterns')
+    const before = pats.slice(0, pats.indexOf(t))
+    const earlier = before.map(topicCode).join('\n'), earlierTpl = before.map((x) => x.lesson?.template || '').join('\n')
+    const hit = SYN.filter((c) => c.rx.test(code)), old = (c) => c.rx.test(earlier)
+    const inTpl = hit.filter((c) => c.rx.test(tpl) && !(SYN_BASIC.has(c.id) && c.rx.test(earlierTpl)))
+    const fresh = hit.filter((c) => !inTpl.includes(c) && !old(c))
+    const seen = hit.filter((c) => !inTpl.includes(c) && !fresh.includes(c))
+    return (synCache[t.key] = { inTpl, fresh, seen })
+  }
+  function synCard(c) {
+    const rows = Math.min(14, c.code.split('\n').length + 1)
+    return `<div class="syn-card" data-syn="${esc(c.id)}"><h3>${esc(c.title)}</h3>${md(c.what)}
+      <textarea class="syn-code" rows="${rows}" spellcheck="false">${esc(c.code)}</textarea>
+      <div class="sq-row"><button class="btn btn-sm btn-primary syn-run">Run</button><button class="btn btn-sm syn-reset">Reset</button><span class="muted small">Change the code and run it again. That is the fastest way to learn what a line does.</span></div>
+      <div class="syn-out-label muted small">Output</div><pre class="syn-out">${esc(c.out)}</pre>
+      ${c.gotcha ? `<div class="syn-gotcha"><b>Watch out:</b> ${inline(c.gotcha)}</div>` : ''}</div>`
+  }
+  function syntaxSection(t) {
+    const { inTpl, fresh, seen } = syntaxFor(t)
+    if (!inTpl.length && !fresh.length && !seen.length) return ''
+    const many = fresh.length > 5
+    return `<p class="muted">The Python this pattern uses, one piece at a time. Read each card, press <b>Run</b>, then change a line and run it again. Do this before the template: it is much easier to read once every line looks familiar.</p>
+      ${inTpl.length ? `<h3 class="syn-h">Used in the template below (${inTpl.length})</h3>${inTpl.map(synCard).join('')}` : ''}
+      ${fresh.length ? `<details class="syn-group" ${many ? '' : 'open'}><summary><b>New in this pattern's problems (${fresh.length})</b> <span class="muted small">${many ? 'open these before you start the problems' : ''}</span></summary>${fresh.map(synCard).join('')}</details>` : ''}
+      ${seen.length ? `<details class="syn-group"><summary><b>Review: from earlier patterns (${seen.length})</b> <span class="muted small">${seen.map((c) => esc(c.title.split(':')[0])).join(', ')}</span></summary>${seen.map(synCard).join('')}</details>` : ''}`
+  }
+  function wireSyntax(root) {
+    root.querySelectorAll('.syn-card').forEach((card) => {
+      const c = SYN.find((x) => x.id === card.dataset.syn), ta = card.querySelector('.syn-code'), out = card.querySelector('.syn-out')
+      const run = async () => {
+        if (typeof Runner === 'undefined') { out.textContent = 'Python is not available on this page.'; return }
+        out.textContent = Runner.pythonState() === 'idle' ? 'Loading Python (first run takes a few seconds)...' : 'Running...'
+        try {
+          const r = await Runner.runCustom({ packages: [] }, ta.value, 'None')
+          out.textContent = ((r.stdout || '').replace(/\n$/, '') + (r.error ? (r.stdout ? '\n' : '') + r.error : '')) || '(nothing printed)'
+          out.classList.toggle('bad', !!r.error)
+        } catch (e) { out.textContent = e.message; out.classList.add('bad') }
+      }
+      card.querySelector('.syn-run').addEventListener('click', run)
+      ta.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run() }
+        else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end') }
+      })
+      card.querySelector('.syn-reset').addEventListener('click', () => { ta.value = c.code; out.textContent = c.out; out.classList.remove('bad') })
+    })
+  }
+
   function pageLesson(key, jump) {
     const t = TOPIC[key]
     if (!t) return pageNotFound()
@@ -179,11 +237,13 @@
       interview: 'Your 2-sentence explanation, the way you would say it out loud.',
       mistakes: 'The one mistake you are most likely to make.',
       quiz: 'Any question you missed, and the fact that would have got it right.',
+      syntax: 'Each card that was new to you: its one-line example from memory, plus the Watch out.',
     }
     const sec = (id, title, html, note) => (html ? `${id === 'yourturn' && !DS ? '<div class="part-break"><b>Part 2 starts here.</b> Splitting the lesson over two days? Stop above this line on day 1.</div>' : ''}<section class="lesson-sec" id="sec-${id}"><h2>${esc(title)}</h2>${html}${notePrompt(note ?? GENERIC[id])}</section>` : '')
     const parts = []
     if (L.signals?.length) parts.push(['signals', 'When to use it', `<p class="muted">Signals in a problem statement that point to this pattern:</p><ul class="signals">${L.signals.map((s) => `<li>${inline(s)}</li>`).join('')}</ul>`])
     if (L.idea) parts.push(['idea', 'The core idea', md(L.idea)])
+    if (t.group === 'Patterns') { const sx = syntaxSection(t); if (sx) parts.push(['syntax', 'Python you will see in this pattern', sx]) }
     const tryHtml = (items, si) => (items || []).map((x, k) => `<div class="tryit"><div class="tryit-q"><span class="tryit-tag">Your turn</span>${md(x.q)}</div>
       <p class="muted small">Work it out on paper or in your head first, then check.</p><button class="btn btn-sm" data-reveal="${si}-${k}">Show answer</button><div class="tryit-a" id="ans-${si}-${k}" hidden>${md(x.a)}</div></div>`).join('')
     for (const [i, s] of (L.sections || []).entries()) parts.push([`s${i}`, s.heading, md(s.body)
@@ -228,6 +288,7 @@
     app.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => {
       const box = document.getElementById(`ans-${b.dataset.reveal}`); box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show answer' : 'Hide answer' }))
     if (L.quiz) wireQuiz(app, L.quiz)
+    wireSyntax(app)
     app.querySelectorAll('[data-sec]').forEach((a) => a.addEventListener('click', () => document.getElementById(`sec-${a.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth' })))
     if (jump) setTimeout(() => document.getElementById(`sec-${jump}`)?.scrollIntoView(), 50)
     app.querySelector('#lesson-done').addEventListener('click', () => {
