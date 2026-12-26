@@ -79,7 +79,16 @@ window.BANK = (window.BANK || []).concat(
       "Recall n ∝ σ² / δ²: to resolve an effect half as big, the standard error must be half as big.",
       "The standard error shrinks like 1 / √n, so half the standard error needs 4 times the data.",
       "Rule of thumb: halve the minimum detectable effect, quadruple the sample."
-    ]
+    ],
+    "check": {
+      "compute": "20000*(2/1)**2",
+      "values": [
+        "40000",
+        "80000",
+        "10000",
+        "28000"
+      ]
+    }
   },
   {
     "id": "ab-mde-meaning",
@@ -160,7 +169,16 @@ window.BANK = (window.BANK || []).concat(
       "Expected false positives = number of tests × α.",
       "Declare one primary metric before the test; treat the others as secondary or diagnostic.",
       "If several metrics truly matter, control the error rate: Bonferroni divides α by the number of tests, and Benjamini-Hochberg controls the false discovery rate."
-    ]
+    ],
+    "check": {
+      "compute": "20*0.05",
+      "values": [
+        "1",
+        "0",
+        "5",
+        "10"
+      ]
+    }
   },
   {
     "id": "ab-novelty-effect",
@@ -376,7 +394,16 @@ window.BANK = (window.BANK || []).concat(
       "CUPED: Y_adj = Y − θ(X − mean of X), where X is measured before assignment and θ = cov(X, Y) / var(X).",
       "Remaining variance = (1 − ρ²) × original variance.",
       "Required n scales with variance, so multiply n by 1 − ρ². Only use covariates the treatment cannot affect."
-    ]
+    ],
+    "check": {
+      "compute": "100000*(1-0.8**2)",
+      "values": [
+        "20000",
+        "80000",
+        "36000",
+        "64000"
+      ]
+    }
   },
   {
     "id": "ab-when-not-to-test",
@@ -502,6 +529,240 @@ window.BANK = (window.BANK || []).concat(
       "Look for steps that happen in only one arm: redirects, extra page loads, crashes, filters.",
       "Slice the mismatch by browser, device, day and entry point to find where the imbalance starts."
     ]
+  },
+  {
+    "id": "ab-cuped-covariate",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Hard",
+    "topic": "A/B testing: variance reduction",
+    "title": "Which covariate CUPED can use",
+    "prompt": "A bank tests a new rewards page and measures card spend per customer. To shrink the confidence interval, the analyst wants to apply CUPED (adjusting each customer's metric with a covariate). Which covariate is safe to use?",
+    "options": [
+      "Each customer's card spend in the 30 days before they were assigned to a group",
+      "Each customer's number of app sessions during the test",
+      "Whether the customer clicked the new rewards page during the test",
+      "Each customer's card spend in the first week of the test"
+    ],
+    "answer": 0,
+    "explanations": [
+      "Correct. CUPED needs a covariate that predicts the metric but cannot be changed by the treatment. Pre-assignment data qualifies: it is fixed before anyone sees the new page, so removing the part of spend it predicts lowers variance without biasing the lift.",
+      "Sessions during the test can be moved by the treatment. Adjusting for an outcome of the treatment removes part of the real effect and biases the result.",
+      "Clicking the page only happens in treatment and is caused by it. Adjusting for it compares unlike groups and biases the estimate.",
+      "First-week spend is part of the outcome you are measuring. It is affected by the treatment, so using it as a covariate soaks up the effect you want to detect."
+    ],
+    "approach": [
+      "CUPED: Y_adjusted = Y - theta (X - mean of X), where X is a pre-experiment version of the metric.",
+      "The covariate must be measured before assignment (or otherwise unaffected by the treatment).",
+      "Variance drops by a factor of (1 - rho squared), where rho is the correlation between X and Y."
+    ]
+  },
+  {
+    "id": "ab-srm-chi-square",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "A/B testing: pitfalls",
+    "title": "Sample ratio check by hand",
+    "prompt": "A test planned a 50/50 split of 10,000 users. It ended with 5,100 users in treatment and 4,900 in control. What is the chi-square goodness-of-fit statistic for the sample ratio check?",
+    "options": [
+      "2",
+      "4",
+      "200",
+      "0.02"
+    ],
+    "answer": 1,
+    "explanations": [
+      "That is only one group's term, 100^2 / 5,000. The chi-square statistic sums (observed - expected)^2 / expected over both groups.",
+      "Correct. Expected is 5,000 per group. (5,100 - 5,000)^2 / 5,000 + (4,900 - 5,000)^2 / 5,000 = 2 + 2 = 4. With 1 degree of freedom the 5% cutoff is 3.84, so p is about 0.046. Because SRM checks run on every test, many teams alert only at p < 0.001 (chi-square above about 10.8), so this is worth a look but not yet an alarm.",
+      "200 is the total absolute gap (100 + 100). You still need to square each gap and divide by the expected count.",
+      "That divides the gap by the expected count without squaring it: 100 / 5,000. Square the gap first."
+    ],
+    "approach": [
+      "Expected count per group = planned share x total users.",
+      "Chi-square = sum over groups of (observed - expected)^2 / expected.",
+      "Compare with a chi-square distribution with (groups - 1) degrees of freedom; SRM alerts usually use a very small p threshold such as 0.001."
+    ],
+    "check": {
+      "compute": "(5100-5000)**2/5000 + (4900-5000)**2/5000",
+      "values": [
+        "2",
+        "4",
+        "200",
+        "0.02"
+      ]
+    }
+  },
+  {
+    "id": "ab-sequential-testing",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Hard",
+    "topic": "A/B testing: pitfalls",
+    "title": "Checking every day the right way",
+    "prompt": "Leadership wants to look at a 4 week test every day and stop early if the new loan page is clearly winning or clearly hurting. How can the team do that without inflating the false positive rate?",
+    "options": [
+      "Check daily at p < 0.05, but only stop if the result is significant two days in a row",
+      "Check daily and stop as soon as the 95% confidence interval excludes zero",
+      "Use a sequential testing method planned in advance (for example group sequential boundaries with alpha spending, or always-valid p-values), which adjusts the threshold for repeated looks",
+      "Lower alpha from 0.05 to 0.04 and then check as often as you like"
+    ],
+    "answer": 2,
+    "explanations": [
+      "Requiring two days in a row still gives noise about 20 chances to cross the line. It lowers the inflation a little but has no guaranteed error rate.",
+      "A 95% interval excluding zero is the same thing as p < 0.05. Stopping the first time it happens is exactly the peeking problem.",
+      "Correct. Sequential methods spend the 5% false positive budget across the planned looks (early looks need much stronger evidence), so the overall Type I error stays at 5% while still allowing early stops.",
+      "A small ad hoc cut does not account for 20 looks. The real false positive rate would still be far above 5%."
+    ],
+    "approach": [
+      "Each look at a fixed-horizon test is another chance for a false positive.",
+      "If you need to look early, pick a sequential design before the test starts: group sequential (O'Brien-Fleming style boundaries) or always-valid inference such as mSPRT.",
+      "Otherwise, fix the sample size up front and analyze once."
+    ]
+  },
+  {
+    "id": "ab-unit-of-analysis",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Hard",
+    "topic": "A/B testing: design",
+    "title": "Randomized by user, analyzed by page view",
+    "prompt": "A test randomizes by customer. The metric is click-through rate: total clicks divided by total page views in each group. The analyst runs a two-proportion z-test treating every page view as an independent trial. What is the problem?",
+    "options": [
+      "None: more page views than customers means more power, which is good",
+      "Page views from the same customer are correlated, so treating them as independent understates the standard error and produces too many false positives. Analyze at the customer level, or use the delta method or a bootstrap over customers",
+      "The test should have been randomized by page view to match the metric",
+      "A one-sided test should be used because click-through rate cannot be negative"
+    ],
+    "answer": 1,
+    "explanations": [
+      "The extra page views are not independent evidence. A heavy user's 500 views behave like one noisy unit, not 500 coin flips, so the apparent power is fake.",
+      "Correct. When the unit of analysis (page view) is smaller than the unit of randomization (customer), the naive variance is too small. Ratio metrics like clicks per view need the delta method or a customer-level bootstrap.",
+      "Randomizing by page view would make customers flip between versions. Keep customer randomization and fix the analysis instead.",
+      "The direction of the test has nothing to do with the metric being non-negative, and it does not fix the variance problem."
+    ],
+    "approach": [
+      "Find the unit of randomization (here, the customer).",
+      "If the metric is computed over a smaller unit (views, sessions, transactions), those units are clustered within customers.",
+      "Use a variance method that respects the clustering: delta method, bootstrap over customers, or a per-customer metric."
+    ]
+  },
+  {
+    "id": "ab-primacy-effect",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "A/B testing: pitfalls",
+    "title": "Worse at first, then better",
+    "prompt": "A bank moves the transfer button to a new spot in its app. In week 1, treatment customers complete 6% fewer transfers than control. By week 4, treatment is 2% ahead. What is the most likely explanation?",
+    "options": [
+      "A novelty effect: customers liked the new spot because it was new",
+      "A sample ratio mismatch that fixed itself",
+      "Simpson's paradox across weeks",
+      "A primacy effect (change aversion): existing customers were used to the old spot and needed time to adjust"
+    ],
+    "answer": 3,
+    "explanations": [
+      "A novelty effect goes the other way: a boost at first that fades. Here the treatment starts worse and improves.",
+      "An SRM is a broken assignment. It does not produce a clean learning curve, and it does not fix itself.",
+      "Simpson's paradox is about mixing segments of different sizes, not about an effect changing over time.",
+      "Correct. Returning users are slowed down by a change to a familiar layout, then adapt. Run long enough to see the settled effect, and compare new users (who never saw the old layout) with returning ones."
+    ],
+    "approach": [
+      "Effect starts high and fades: novelty. Starts low and recovers: primacy (change aversion).",
+      "Plot the lift by day or week, not just the total.",
+      "New users are a good check because they have no habits to unlearn."
+    ]
+  },
+  {
+    "id": "ab-long-term-holdout",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "A/B testing: interpreting results",
+    "title": "Winning tests that do not add up",
+    "prompt": "Over a quarter, a team ships 10 features. Each won its A/B test, and the measured lifts add up to +25% in deposits. Total deposits only rose about 5%. What is the best way to measure the real combined effect going forward?",
+    "options": [
+      "Keep a long-term holdout: a small random group that gets none of the shipped changes, and compare it with everyone else",
+      "Rerun all 10 tests at once with the same users",
+      "Multiply the lifts instead of adding them",
+      "Apply a Bonferroni correction to the 10 tests"
+    ],
+    "answer": 0,
+    "explanations": [
+      "Correct. Summed lifts overstate the truth because of winner's curse (tests that won by luck are the ones shipped), effects that fade, and features that overlap. A holdout measures the combined, long-run effect directly.",
+      "Running them together tangles their effects and still does not show the long-run result.",
+      "Compounding (1.025 x 1.025 ...) gives roughly the same overstated number. The problem is biased inputs, not how you combine them.",
+      "Bonferroni lowers false positives on future tests but does not measure what the shipped features did together."
+    ],
+    "approach": [
+      "Expect individual test wins to overstate long-run impact (winner's curse, novelty, overlap).",
+      "A holdout group, kept out of all launches for a quarter or more, gives the cumulative effect.",
+      "Keep the holdout small (1% to 5%) to limit the cost of withholding improvements."
+    ]
+  },
+  {
+    "id": "ab-guardrail-breach",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Easy",
+    "topic": "A/B testing: metrics",
+    "title": "Primary up, guardrail down",
+    "prompt": "A new card activation flow raises activation rate by 3 points (significant). The guardrail metric, calls to customer support per 1,000 customers, rose 15%, also significant and above the agreed limit. What should the team do?",
+    "options": [
+      "Ship it: the primary metric is the one that decides",
+      "Ignore the guardrail because it was not part of the hypothesis",
+      "Do not ship as is: a guardrail breach is a veto until the team understands the cause and decides whether the trade-off is acceptable",
+      "Keep rerunning the test until the guardrail result is no longer significant"
+    ],
+    "answer": 2,
+    "explanations": [
+      "Guardrails exist exactly so that a win on the primary metric cannot hide a cost elsewhere. Ignoring one defeats the point of setting it.",
+      "Guardrails were chosen before the test for this reason. Not being the hypothesis does not make them optional.",
+      "Correct. Dig into why calls rose (confusing step? a bug?), fix it or weigh the cost explicitly, and retest if needed.",
+      "Rerunning until a result changes is p-hacking. It guarantees a misleading answer eventually."
+    ],
+    "approach": [
+      "The primary metric decides only if the guardrails hold.",
+      "A breached guardrail means investigate first: find the cause, then fix or make an explicit trade-off.",
+      "Never rerun a test just to make an unwanted result go away."
+    ]
+  },
+  {
+    "id": "ab-sample-size-rule",
+    "section": "ab",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "A/B testing: sample size and power",
+    "title": "Sample size with the rule of thumb",
+    "prompt": "Baseline conversion is 10%. You want to detect an absolute lift of 1 percentage point (10% to 11%) with alpha 0.05 (two-sided) and 80% power. Using the rule of thumb n per group = 16 x variance / (lift)^2, where the variance of a 0/1 metric is p(1 - p), about how many users per group do you need?",
+    "options": [
+      "1,440",
+      "3,600",
+      "144,000",
+      "14,400"
+    ],
+    "answer": 3,
+    "explanations": [
+      "That is 10 times too few: it divides by 0.001 instead of 0.01^2 = 0.0001. Square the lift carefully.",
+      "That uses 4 instead of 16 in the rule of thumb. The 16 comes from (1.96 + 0.84)^2 x 2, about 15.7.",
+      "That is 10 times too many. Variance is 0.1 x 0.9 = 0.09, not 0.9.",
+      "Correct. Variance = 0.1 x 0.9 = 0.09. n = 16 x 0.09 / 0.01^2 = 1.44 / 0.0001 = 14,400 per group."
+    ],
+    "approach": [
+      "Rule of thumb for alpha 0.05 and 80% power: n per group is about 16 sigma^2 / delta^2.",
+      "For a conversion rate, sigma^2 = p(1 - p).",
+      "Halving the lift multiplies n by 4."
+    ],
+    "check": {
+      "compute": "16*0.1*0.9/0.01**2",
+      "values": [
+        "1440",
+        "3600",
+        "144000",
+        "14400"
+      ]
+    }
   }
 ]
 );

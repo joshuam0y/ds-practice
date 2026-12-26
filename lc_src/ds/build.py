@@ -99,9 +99,14 @@ add('ds_stats', '3.', lab='pvalue', tryit=[
 add('ds_stats', '4.', diagram='errors', tryit=[
   Y("H0: a transaction is legitimate. The model blocks a legitimate purchase. Type I or II?", "Rejecting a true H0 = **Type I** (false positive)."),
   Y("You lower alpha from 0.05 to 0.01. What happens to Type I errors, Type II errors and power?", "Type I errors **go down**, Type II errors **go up**, so power **goes down** (with everything else fixed).")])
-add('ds_stats', '5.', lab='clt', tryit=[
+add('ds_stats', '5.', tryit=[
   Y("Ice cream sales and drownings are correlated (r = 0.8). Does ice cream cause drowning?", "No. A **confounder** (hot weather) drives both. Correlation alone can't show causation; you'd need an experiment or a careful causal design."),
-  Y("Points lie exactly on y = x^2 for x from -3 to 3. Roughly what is r?", "About **0**: the relationship is perfect but not linear, and r only measures linear association.")])
+  Y("Points lie exactly on y = x^2 for x from -3 to 3. Roughly what is r?", "About **0**: the relationship is perfect but not linear, and r only measures linear association."),
+  Y("r between income and loan size is 0.8. What share of the variation in loan size does a one-feature regression on income explain?", "R^2 = r^2 = **0.64**, so 64%.")])
+add('ds_stats', '6.', lab='clt', tryit=[
+  Y("400 customers, average balance 2,000, SD 800. Give a 95% confidence interval for the mean balance.", "SE = 800 / sqrt(400) = **40**. CI = 2,000 +/- 1.96 x 40, about **1,922 to 2,078**."),
+  Y("The CI for a difference in means (new minus old) is -0.3 to 1.5 days. Significant at 0.05?", "**No**: the interval includes 0, which matches p > 0.05 for a two-sided test. The true effect could be negative, zero or positive."),
+  Y("A colleague says: \"There's a 95% probability the true mean is between 11 and 13.\" How would you correct it?", "The true mean is fixed, so it either is or isn't in this interval. The 95% describes the **method**: intervals built this way capture the true mean 95% of the time.")])
 # ---- Probability
 add('ds_prob', '1.', tryit=[
   Y("A login has a 2% chance of failing. Over 50 independent logins, P(at least one failure)?", "1 - 0.98^50, which is about **0.64**. (0.98^50 is about 0.364.)"),
@@ -118,6 +123,10 @@ add('ds_prob', '4.', tryit=[
 add('ds_prob', '5.', diagram='normal', tryit=[
   Y("Wait times: mean 10 min, SD 2. About what share wait more than 14 minutes?", "14 is z = 2. About 95% are within 2 SD, so 5% outside, half above: **about 2.5%**."),
   Y("A branch gets 4 fraud alerts per week on average (Poisson). P(zero alerts in a week)? Expected alerts in 2 weeks?", "P(0) = e^-4, about **0.018**. Two weeks: rate **8**.")])
+add('ds_prob', '6.', tryit=[
+  Y("4 transactions, each fraud with probability 0.5, independent. P(exactly 2 are fraud)?", "C(4,2) x 0.5^2 x 0.5^2 = 6 / 16 = **0.375**."),
+  Y("Each cold call converts with probability 0.2. On average, how many calls until the first sale?", "Geometric: 1 / p = **5 calls**."),
+  Y("X has SD 3. What are the SD of 2X + 7 and the variance of X + Y, if Y is independent of X with variance 16?", "SD(2X + 7) = 2 x 3 = **6** (the +7 does nothing). Var(X + Y) = 9 + 16 = **25**, so SD 5.")])
 # ---- A/B
 add('ds_ab', '1.', diagram='ab_flow', tryit=[
   Y("A bank tests a new loan application page. Name a primary metric and two guardrails.", "Primary: **completed applications per visitor**. Guardrails: **approval rate or default rate** (don't attract worse applicants) and **page load time / error rate**."),
@@ -129,7 +138,11 @@ add('ds_ab', '3.', lab='peeking', tryit=[
   Y("You test 10 metrics at alpha 0.05 and one is significant. How excited should you be?", "Not very: with 10 independent tests, P(at least one false positive) = 1 - 0.95^10, about **40%**. Use a correction (Bonferroni: 0.05 / 10) or a pre-picked primary metric."),
   Y("A rideshare company tests a new pricing algorithm, randomizing riders. What could go wrong?", "**Interference**: treated and control riders share the same drivers, so one group's behavior changes the other's experience. Randomize by city or time window instead.")])
 add('ds_ab', '4.', lab='power', tryit=[
-  Y("A test needs 20,000 users per group to detect a 10% lift. About how many for a 5% lift?", "Sample size ~ 1 / MDE^2: halving the lift needs **4x**, about 80,000 per group.")])
+  Y("A test needs 20,000 users per group to detect a 10% lift. About how many for a 5% lift?", "Sample size ~ 1 / MDE^2: halving the lift needs **4x**, about 80,000 per group."),
+  Y("Baseline conversion 5%. With n = 16 p(1 - p) / delta^2, how many users per group to detect 5% to 6%? With 5,000 eligible users a day split 50/50, how long?", "16 x 0.05 x 0.95 / 0.01^2 = 0.76 / 0.0001 = **7,600 per group**, 15,200 total. 15,200 / 5,000 is about 3 days, but round **up to a full week** to cover weekday and weekend behavior.")])
+add('ds_ab', '5.', tryit=[
+  Y("Pick a primary metric and two guardrails for a test of a new savings-goal feature in a banking app.", "Primary: **share of users who create a goal** (or deposits into savings per user). Guardrails: **app crash / error rate** and **checking balance outflows or support tickets** (the feature shouldn't confuse people or hurt other products)."),
+  Y("Loan applications fell 20% week over week. List your first three checks, in order.", "1. **Is it real**: tracking or pipeline change, partial data, a dashboard definition change. 2. **Is it expected**: holiday, seasonality, an ended campaign. 3. **Segment it**: platform, app version, channel, region, new vs returning, to find where the drop lives.")])
 # ---- SQL
 add('sql', '1.', tryit=[
   Y("`WHERE city = 'Boston' OR city = 'Austin' AND signup_date >= '2026-03-01'`. Which customers come back?", "AND binds first, so it means Boston OR (Austin AND signed up in March or later): **Ana, Cara** (Boston) and **Eli** (Austin, March 15). Ben is Austin but signed up in January."),
@@ -141,7 +154,7 @@ add('sql', '2.', diagram='join', tryit=[
 add('sql', '3.', diagram='sql_order', tryit=[
   Y("On accounts (balances 1200, 5000, 300, 800, NULL, 0): what do COUNT(*), COUNT(balance) and AVG(balance) return?", "**6, 5, 1460.** COUNT(balance) and AVG skip the NULL: 7300 / 5 = 1460."),
   Y("Branches with average loan amount over 50,000, highest first. Table loans(branch, amount).", "```sql\nSELECT branch, AVG(amount) AS avg_amount\nFROM loans\nGROUP BY branch\nHAVING AVG(amount) > 50000\nORDER BY avg_amount DESC, branch;\n```\nHAVING, not WHERE: WHERE runs before the averages exist."),
-  Y("In SQLite, `SELECT 2 / 3, 2 * 1.0 / 3` returns what?", "**0 and 0.667.** Integer divided by integer is integer division in SQLite and Postgres. Make one side a decimal.")])
+  Y("`SELECT 2 / 3, 2 * 1.0 / 3`: what does each engine return?", "**MySQL (LeetCode) and this site: 0.6667 and 0.6667.** **Postgres, SQL Server and plain SQLite: 0 and 0.667**, because integer / integer is integer division there. Writing `1.0 *` works everywhere.")])
 add('sql', '4.', tryit=[
   Y("The average loan is 93000 / 6 = 15500. Which loan ids does `WHERE amount > (SELECT AVG(amount) FROM loans)` return?", "Loans over 15500: **1** (20000) and **4** (30000)."),
   Y("Loans above their own branch's average: which ids? (Downtown: 20000, 15000, 15000. Uptown: 5000, 30000. Airport: 8000.)", "Downtown average 16667: **id 1**. Uptown average 17500: **id 4**. Airport's only loan equals its average, so it is not above it.")])
@@ -162,6 +175,9 @@ add('pandas', '1.', tryit=[
   Y("Translate: `SELECT * FROM loans WHERE status = 'late' AND amount > 1000`.", "```python\nloans[(loans.status == 'late') & (loans.amount > 1000)]\n```\nParentheses and `&` are required.")])
 add('pandas', '2.', tryit=[
   Y("customers has 100 rows; after `customers.merge(orders, on='customer_id')` you get 340 rows. Bug?", "Not necessarily: customers with several orders appear once per order (one-to-many), and customers with no orders vanish (inner join). Decide the grain you want, aggregate orders first if needed, and use `how='left'` to keep everyone.")])
+add('pandas', '6.', tryit=[
+  Y("loans has columns branch, status, amount. Make one row per branch with columns late, open, paid holding total amount (0 if none).", "```python\nwide = loans.pivot_table(index='branch', columns='status', values='amount',\n                         aggfunc='sum', fill_value=0).reset_index()\n```\nThe SQL twin is `SUM(CASE WHEN status = 'late' THEN amount ELSE 0 END)` per column."),
+  Y("tx_date is text like '2026-03-01'. Get total amount per calendar month as a DataFrame.", "```python\nt = transactions.assign(month=pd.to_datetime(transactions.tx_date).dt.strftime('%Y-%m'))\nout = t.groupby('month', as_index=False).agg(total=('amount', 'sum'))\n```")])
 add('pandas', '4.', tryit=[
   Y("transactions has 11 rows across 5 accounts. How many rows do `groupby('account_id')['amount'].sum()` and `.transform('sum')` return?", "**5** and **11**. agg collapses to one row per group; transform hands each original row its group's value, so you can put it in a new column."),
   Y("`customers[customers.city != 'Boston']`: does Dev (city is None) come back? Would he in SQL with `WHERE city <> 'Boston'`?", "**pandas: yes.** NaN != 'Boston' is True in pandas. **SQL: no**, NULL <> 'Boston' is unknown. Same-looking code, different answer: say which one you mean."),
@@ -173,6 +189,12 @@ add('ds_numpy', '2.', lab='npaxis', tryit=[
   Y("X is (100, 3). Subtract each ROW's mean from that row.", "`X - X.mean(axis=1, keepdims=True)` (or `X.mean(axis=1)[:, None]`): the means have shape (100, 1), which broadcasts across the 3 columns.")])
 add('ds_numpy', '3.', tryit=[
   Y("Replace negatives in x with 0 without a loop. Count how many values are above 10.", "`np.where(x < 0, 0, x)` (or `np.maximum(x, 0)`); `(x > 10).sum()`.")])
+add('ds_numpy', '4.', tryit=[
+  Y("Shuffle 100 row indices with a fixed seed and split them 80 / 20 into train and test.", "```python\nrng = np.random.default_rng(0)\nidx = rng.permutation(100)\ntrain_idx, test_idx = idx[:80], idx[80:]\n```"),
+  Y("`a = np.array([1, 2, 3]); a[1] = 9.9`. What is a?", "**[1, 9, 3]**: a is an int array, so 9.9 is truncated to 9. Make it float first to keep decimals.")])
+add('ds_numpy', '5.', tryit=[
+  Y("prices = np.array([10, 12, 9, 15]). Daily change and the index of the biggest price, without a loop?", "`np.diff(prices)` gives **[2, -3, 6]**; `np.argmax(prices)` gives **3**."),
+  Y("X is (6, 2) points, C is (3, 2) centers. Write one line giving each point's nearest center.", "`((X[:, None, :] - C[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)`: the distance table is (6, 3), and argmin over axis 1 picks a center per point.")])
 # ---- ML
 add('ds_ml', '1.', diagram='split', tryit=[
   Y("You standardize all features, then split into train and test. What's wrong?", "**Leakage**: the scaler's mean and SD used test data. Fit the scaler on train only (a Pipeline does this for you inside cross-validation)."),
@@ -188,6 +210,12 @@ add('ds_ml', '4.', lab='threshold', diagram='confusion', tryit=[
   Y("A cancer screening test: prefer high precision or high recall?", "**High recall**: missing a real case is far worse than a follow-up test on a false alarm.")])
 add('ds_ml', '5.', tryit=[
   Y("A churn model uses the feature \"number of support calls in the 30 days after the prediction date.\" Problem?", "**Leakage**: that information isn't available at prediction time. Only use data from before the prediction date.")])
+add('ds_ml', '6.', tryit=[
+  Y("Fraud is 0.5% of rows. You oversample fraud with SMOTE, then run 5-fold cross-validation. CV recall is 0.95, production recall 0.55. What went wrong?", "Oversampling **before** the folds put synthetic copies of validation fraud cases into training, so CV scored the model on near-duplicates it had seen. Resample **inside** each training fold (an imblearn Pipeline does this), or use class_weight instead."),
+  Y("A new state value shows up in production and the model crashes. Which OneHotEncoder setting prevents this?", "`handle_unknown='ignore'`: unseen categories become all zeros instead of raising an error.")])
+add('ds_ml', '7.', tryit=[
+  Y("A logistic regression has coefficient -0.5 on 'years as a customer'. Interpret it.", "Each extra year multiplies the odds of the outcome by e^-0.5, about **0.61** (a 39% drop in the odds), holding the other features fixed."),
+  Y("p = 0.75. What are the odds and the log-odds?", "Odds = 0.75 / 0.25 = **3**. Log-odds = ln 3, about **1.1**.")])
 # ---- DE
 add('ds_de', '1.', diagram='star', tryit=[
   Y("Design a star schema for card transactions analytics: name the fact table and 3 dimensions.", "Fact: **fact_transactions** (amount, timestamps, keys). Dimensions: **dim_customer**, **dim_merchant**, **dim_date** (also dim_card, dim_location).")])
@@ -195,6 +223,12 @@ add('ds_de', '2.', tryit=[
   Y("Most queries filter `WHERE txn_date >= '2026-12-01'` on a 5 TB table. What two things speed this up?", "**Partition by date** (scan only recent partitions) and store it in a **columnar** format/warehouse; an index on txn_date helps in an OLTP database.")])
 add('ds_de', '3.', lab='idempotent', tryit=[
   Y("A pipeline appends yesterday's rows. Sometimes it runs twice. Fix?", "Make it **idempotent**: delete-and-reload (overwrite) that date's partition, or MERGE/upsert on the primary key.")])
+add('ds_de', '4.', tryit=[
+  Y("Nightly you copy the full 200 GB customers table from the app database, but only about 1% of rows change. What's a better design?", "**CDC** (change data capture): read the database's change log and apply only inserts, updates and deletes with a MERGE. Or an incremental load on an updated_at column if deletes don't matter."),
+  Y("Analysts query 3 of a table's 120 columns. CSV or Parquet in the lake, and why?", "**Parquet**: columnar, so the engine reads 3 compressed columns instead of every full row, and min/max stats let it skip chunks.")])
+add('ds_de', '5.', tryit=[
+  Y("Name four tests you'd put on fact_transactions.", "**transaction_id unique and not null**; **account_id exists in dim_account** (relationships); **amount not null**; **row count and freshness** within normal range (yesterday's data arrived). Status in an accepted set is a fifth."),
+  Y("Yesterday's load had half the usual rows but finished without errors. What should the pipeline have done?", "A **volume check** should fail the run and alert the owner, and the bad load should **not replace** the last good table, so dashboards keep showing yesterday's correct numbers.")])
 
 import sqlite3
 def check_sql_lab():
@@ -218,16 +252,19 @@ NOTES = {
    "The bias you'd most likely miss (survivorship, selection, non-response) and a one-line example of it.",
    "The p-value definition in your own words, starting with \"If the null were true...\". Then what it is NOT.",
    "A 2 x 2 table: Type I = false alarm (alpha), Type II = miss (beta). Three ways to raise power.",
-   "Correlation is unitless, from -1 to 1, and only measures straight-line relationships. One example where correlation isn't causation."],
+   "Correlation is unitless, from -1 to 1, and only measures straight-line relationships. One example where correlation isn't causation. R^2 = r^2 for one feature.",
+   "The 95% CI recipe (mean +/- 1.96 x SD / sqrt(n)) with the loan example, and the correct sentence for what 95% means. What the CLT lab showed at n = 1 vs n = 30."],
  'ds_prob': ["The complement trick (P(at least one) = 1 - P(none)) and the independence check P(A and B) = P(A) P(B).",
    "Your Bayes setup with 1,000 people, using the numbers from the Your turn you did. Why a low base rate makes a positive flag weak.",
    "When order matters (permutation) vs not (combination), with one example of each.",
    "E[X] = sum of value x probability, plus the promo example ($6.50).",
-   "68 / 95 / 99.7, and the Poisson P(0) = e^-rate. When to reach for each."],
+   "68 / 95 / 99.7, and the Poisson P(0) = e^-rate. When to reach for each.",
+   "Binomial formula with mean np and variance np(1 - p); geometric mean 1 / p; Var(aX + b) = a^2 Var(X); Var(X - Y) = Var(X) + Var(Y) when independent."],
  'ds_ab': ["The design framework as short bullets you could say out loud: goal, primary metric and guardrails, unit of randomization, sample size and duration, then the decision rule.",
    "Statistical vs practical significance, in one line each.",
    "Each pitfall as a one-line \"symptom -> fix\": peeking, many metrics, novelty effect, sample ratio mismatch, interference.",
-   "Sample size grows like 1 / effect^2: halve the effect, 4x the users. Write the lab result you got."],
+   "Sample size grows like 1 / effect^2: halve the effect, 4x the users. The 16 p(1 - p) / delta^2 rule with one worked number, and CUPED's (1 - rho^2). Write the lab result you got.",
+   "The 6-step \"why did this metric drop?\" order, short enough to say out loud. North star vs primary vs guardrail, one example each."],
  'sql': ["The 4 tables and their keys, from memory. Who has no account, and who has no loan?",
    "AND runs before OR, NULL comparisons are never true, and why the ORDER BY tie-break matters. Any playground task you missed, and the fix.",
    "LEFT vs INNER in one line, the anti-join pattern, and the 3 traps (WHERE after LEFT JOIN, NOT IN with NULL, join then SUM).",
@@ -241,18 +278,25 @@ NOTES = {
    "fillna vs dropna: when each one is right. Why you check the row count after merge.",
    "The SQL clause -> pandas translation for one query you know well.",
    "agg vs transform vs filter: the shape each one returns and its SQL twin.",
-   "Every playground task you missed and what fixed it (count vs size, sort tie-breaks, reset_index)."],
+   "Every playground task you missed and what fixed it (count vs size, sort tie-breaks, reset_index).",
+   "pivot_table vs melt in one line each, the to_datetime then .dt pattern, and pd.concat as UNION ALL (append is gone)."],
  'ds_numpy': ["axis=0 = down the rows (one value per column). Draw the 3 x 4 example.",
    "The broadcasting rule (compare shapes from the right; each pair equal or 1) and the [:, None] / keepdims fix.",
-   "Masks with & and |, plus parentheses. np.where(cond, a, b)."],
+   "Masks with & and |, plus parentheses. np.where(cond, a, b). nanmean vs mean.",
+   "default_rng(seed) and the permutation split. Slices are views; use .copy(). int arrays truncate floats.",
+   "The loop -> vectorized table, from memory. The (n, 1, d) - (1, k, d) distance trick."],
  'ds_ml': ["The 6-step workflow as a list you could say in an interview.",
    "Overfit vs underfit: the train and test error pattern for each and 2 fixes each. The lab numbers you saw at d = 12.",
    "One line per model: how it works, when you'd pick it, one weakness.",
    "Precision and recall formulas with the TP 40 / FP 10 / FN 60 example. When each one matters more.",
-   "Leakage: one example in your own words and the rule (only use data available at prediction time)."],
+   "Leakage: one example in your own words and the rule (only use data available at prediction time).",
+   "The Pipeline + ColumnTransformer skeleton from memory. The 4 ways to handle imbalance, and where resampling must happen.",
+   "Logistic coefficient -> odds multiplier (e^b). When you'd pick boosted trees vs logistic regression, and why permutation importance beats impurity importance."],
  'ds_de': ["Star schema: fact vs dimension table, with the card transactions example. OLTP vs OLAP in one line.",
    "Index vs partition vs columnar storage: what each speeds up.",
-   "Idempotent in one sentence, and the fix (overwrite the partition or MERGE). What the lab showed when you appended twice."],
+   "Idempotent in one sentence, and the fix (overwrite the partition or MERGE). What the lab showed when you appended twice.",
+   "ETL vs ELT, what dbt does, why Parquet beats CSV for analytics, and what a table format (Delta, Iceberg) adds.",
+   "The 4 dbt built-in tests plus volume and freshness checks. State the grain of one table you know."],
 }
 for k, notes_list in NOTES.items():
     secs = L[k]['lesson']['sections']
@@ -260,7 +304,26 @@ for k, notes_list in NOTES.items():
     for sec, n in zip(secs, notes_list):
         sec['note'] = n
 
+# Short one-liners for the Learn hub cards (the full summary shows on the lesson page)
+CARDS = {
+ 'ds_stats': 'Spread, sampling, tests, p-values, errors, confidence intervals.',
+ 'ds_prob': 'Bayes, counting, expected value and the core distributions.',
+ 'ds_ab': 'Design, size and read experiments; debug metric drops.',
+ 'sql': 'Joins, GROUP BY, window functions and the interview classics.',
+ 'pandas': 'SQL ideas in pandas: groupby, merge, pivot, dates.',
+ 'ds_numpy': 'Shapes, broadcasting, masks and vectorized code.',
+ 'ds_ml': 'Workflow, overfitting, models, metrics and leakage.',
+ 'ds_de': 'Schemas, ELT, Parquet, idempotent loads, data tests.',
+}
 ORDER = ['ds_stats', 'ds_prob', 'ds_ab', 'sql', 'pandas', 'ds_numpy', 'ds_ml', 'ds_de']
+for k in ORDER:
+    les = L[k]['lesson']
+    les['card'] = CARDS[k]
+    assert len(CARDS[k]) <= 64, (k, len(CARDS[k]))
+    for i, q in enumerate(les['quiz']):
+        assert len(q['options']) == 4 and len(set(q['options'])) == 4, (k, i)
+        assert 0 <= q['answer'] < 4 and q['explain'], (k, i)
+    assert len(les['quiz']) >= 5, (k, len(les['quiz']))
 out = [dict(key=k, **L[k]) for k in ORDER]
 txt = json.dumps(out, ensure_ascii=False)
 assert '\u2014' not in txt, 'em dash found'

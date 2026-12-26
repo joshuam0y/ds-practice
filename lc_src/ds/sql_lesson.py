@@ -59,7 +59,7 @@ SETS = {
     "Count late loans with SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END). Filter groups with HAVING.",
     "SELECT branch, COUNT(*) AS n_loans,\n       SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS n_late\nFROM loans\nGROUP BY branch\nHAVING COUNT(*) > 1\nORDER BY branch;"),
   C("Late rate per branch as a decimal between 0 and 1. Columns: branch, late_rate. Sort by late_rate descending, then branch.",
-    "AVG of a 1-or-0 column is a rate. Write 1.0, not 1, to avoid integer division in SQLite and Postgres.",
+    "AVG of a 1-or-0 column is a rate. THEN 1.0 (not 1) is a safe habit: SQL Server's AVG of whole numbers returns a whole number.",
     "SELECT branch,\n       AVG(CASE WHEN status = 'late' THEN 1.0 ELSE 0 END) AS late_rate\nFROM loans\nGROUP BY branch\nORDER BY late_rate DESC, branch;"),
   C("Average balance per account type, counting an unknown (NULL) balance as 0. Columns: type, avg_balance. Sort by type.",
     "AVG skips NULLs. COALESCE(balance, 0) turns NULL into 0 first. Compare with plain AVG(balance) to see the difference.",
@@ -200,7 +200,7 @@ GROUP BY branch;
 ```
 Result: Airport 1, 1, 1.0 / Downtown 3, 1, 0.33 / Uptown 2, 0, 0.0.
 
-**Integer division:** in SQLite, Postgres and SQL Server, `1 / 3` is `0`. Write `1.0` or multiply by `100.0`. (MySQL gives 0.3333.)
+**Integer division:** in MySQL (what LeetCode runs, and a common HackerRank choice) and on this site, `1 / 3` is `0.3333`. In Postgres, SQL Server and plain SQLite it is `0`. Writing `1.0` or `100.0 *` is a habit that works everywhere.
 
 **AVG and NULL:** account balances are 1200, 5000, 300, 800, NULL, 0. `AVG(balance)` = 7300 / 5 = 1460, but `AVG(COALESCE(balance, 0))` = 7300 / 6 = 1216.67. Which one is right depends on what NULL means; say it out loud in an interview.""", 'group'),
  S("4. Subqueries and CTEs", """A query can use another query's result.
@@ -226,7 +226,7 @@ ORDER BY p.total DESC, c.name;
 Result: Cara 30000, Ana 20000, Ben 20000 (Ben has two loans: 15000 + 5000). Eli's 15000 is not more than 15000.
 
 **Default plan for anything hard:** one CTE per step (filter, aggregate, rank), then a short final SELECT.""", 'subq'),
- S("5. Window functions (the medium-question favorite)", """`func() OVER (PARTITION BY group ORDER BY col)` computes a value **for every row** without collapsing rows. GROUP BY gives one row per group; a window keeps all rows and adds a column.
+ S("5. Window functions (the medium-question favorite)", """`func() OVER (PARTITION BY group ORDER BY col)` computes a value **for every row** without collapsing rows. GROUP BY gives one row per group; a window keeps all rows and adds a column. (MySQL has had window functions and CTEs since version 8.0, which is what LeetCode runs, so use them freely.)
 
 **Ranking.** Account 13's transactions are 800, 800, 200:
 
@@ -263,7 +263,7 @@ SELECT * FROM r WHERE rk <= 2;
 | days between | `DATEDIFF(a, b)` | `julianday(a) - julianday(b)` | `a - b` |
 | add a day | `DATE_ADD(d, INTERVAL 1 DAY)` | `date(d, '+1 day')` | `d + INTERVAL '1 day'` |
 
-This site's SQL runs on SQLite but also accepts `YEAR`, `MONTH`, `DAY`, `DATE_FORMAT` and `DATEDIFF`, so LeetCode habits work.
+This site's SQL engine is SQLite with a MySQL layer on top: the MySQL column above works here (`YEAR`, `MONTH`, `DAY`, `DATE_FORMAT`, `DATEDIFF`, `DATE_ADD` / `DATE_SUB` with `INTERVAL`, `LAST_DAY`), and so do SQLite's `strftime` and `julianday`. Practice the MySQL forms: that is what LeetCode and most screens run.
 
 **Date ranges:** prefer `d >= '2026-03-01' AND d < '2026-04-01'` over `BETWEEN '2026-03-01' AND '2026-03-31'`. On a timestamp column, `'2026-03-31 14:00'` is greater than `'2026-03-31'`, so BETWEEN silently drops the last day.
 
@@ -282,21 +282,29 @@ This site's SQL runs on SQLite but also accepts `YEAR`, `MONTH`, `DAY`, `DATE_FO
 | "previous", "change", "growth" | LAG |
 | "consecutive days", "streak" | gaps and islands (below) |
 | "for each month / day" | GROUP BY a date bucket |
+| "one column per category" | pivot with SUM(CASE ...) |
+| "combine these two lists" | UNION ALL (UNION removes duplicates) |
 
 **Gaps and islands (streaks).** Logins on days 1, 2, 3, 5, 6. Number them 1 to 5 and subtract: 0, 0, 0, 1, 1. Consecutive days get the **same** value, so grouping by it finds each streak (3 days, then 2).
 ```sql
-WITH d AS (
+WITH d AS (SELECT DISTINCT user_id, login_date FROM logins),
+r AS (
   SELECT user_id, login_date,
-         julianday(login_date)
-           - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS grp
-  FROM (SELECT DISTINCT user_id, login_date FROM logins)
+         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn
+  FROM d
 )
 SELECT user_id, MIN(login_date) AS start, COUNT(*) AS days
-FROM d GROUP BY user_id, grp;
+FROM r
+GROUP BY user_id, DATE_SUB(login_date, INTERVAL rn DAY);
 ```
-(MySQL: `DATE_SUB(login_date, INTERVAL rn DAY)`. The DISTINCT matters: two logins on one day would break the streak math.)
+Subtracting rn days from each date gives the same "anchor" date for every day in a streak. (SQLite: `julianday(login_date) - rn`; Postgres: `login_date - rn`.) The DISTINCT matters: two logins on one day would break the streak math.
 
-**Retention ("active this month and next")**: self join the activity table on the same user with the month one later, or use LEAD over each user's months.""", 'classics'),
+**Retention ("active this month and next")**: self join the activity table on the same user with the month one later, or use LEAD over each user's months.
+
+**Three more you will meet:**
+- **Stack two lists:** `UNION ALL` keeps every row; `UNION` also removes duplicates (slower). Columns must line up by position.
+- **Pivot ("one column per status"):** conditional aggregation, `SUM(CASE WHEN status = 'late' THEN amount ELSE 0 END) AS late_amount`, one CASE per output column.
+- **Self join ("pairs", "compared with another row of the same table"):** `FROM employees e JOIN employees m ON m.id = e.manager_id` finds each employee's manager.""", 'classics'),
  S("8. How to attack a SQL question", """1. **Read the output spec first:** which columns, in what order, what grain ("one row per ..."), the sort, the tie-break.
 2. **Find the tables and keys.** Sketch the join path: customers -> accounts -> transactions.
 3. **Name the pattern** from the table in section 7.

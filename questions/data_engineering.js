@@ -472,6 +472,111 @@ window.BANK = (window.BANK || []).concat(
     ]
   },
   {
+    "id": "de-cdc",
+    "section": "de",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "Pipelines: change data capture",
+    "title": "Getting changes without a full reload",
+    "prompt": "Every night a job copies the full 400 million row `accounts` table from the core banking database to the warehouse. It takes 6 hours, and analysts want changes within minutes. Which approach fits best?",
+    "options": [
+      "Change data capture: read the database's transaction log (for example the MySQL binlog or Postgres WAL) and stream each insert, update and delete to the warehouse",
+      "Query `WHERE updated_at > last_run` every few minutes, which also catches deleted rows",
+      "Add indexes on every column of the source table",
+      "Export the table to CSV instead of a database dump"
+    ],
+    "answer": 0,
+    "explanations": [
+      "Correct. Log-based CDC (tools like Debezium) captures every change, including deletes, with little load on the source, and the warehouse applies them with MERGE.",
+      "An updated_at filter is a reasonable incremental load, but deleted rows leave no row to find, and it relies on every write setting updated_at. The claim that it catches deletes is false.",
+      "Indexes speed up lookups; they do not make a full copy of 400 million rows fast, and they slow every write.",
+      "Changing the file format does not avoid copying the whole table."
+    ],
+    "approach": [
+      "Full reload: simple but slow and heavy for big tables.",
+      "Incremental by timestamp: cheaper, but misses hard deletes.",
+      "Log-based CDC: every change, including deletes, in near real time."
+    ]
+  },
+  {
+    "id": "de-dbt-tests",
+    "section": "de",
+    "type": "mcq",
+    "difficulty": "Easy",
+    "topic": "Data quality checks",
+    "title": "Catching duplicates in a dbt model",
+    "prompt": "A team builds its warehouse with dbt: each model is a SQL SELECT kept in git, and models refer to each other with `ref()`. Which addition makes the build fail if `fct_transactions` ever has a duplicated `txn_id`?",
+    "options": [
+      "Set `materialized='table'` on the model",
+      "Add a `unique` test (and usually `not_null`) on `txn_id` in the model's YAML file",
+      "Replace `ref('stg_transactions')` with the raw table name",
+      "Load the transactions from a seed CSV file"
+    ],
+    "answer": 1,
+    "explanations": [
+      "Materialization controls how the model is stored (view, table, incremental). It does not check the data.",
+      "Correct. dbt's built-in generic tests (unique, not_null, accepted_values, relationships) run after the build with `dbt test` or `dbt build` and fail when the data breaks the rule.",
+      "Hard-coding table names breaks dbt's dependency graph and does nothing to detect duplicates.",
+      "Seeds are for small static lookup files, not for transaction data, and they do not test anything."
+    ],
+    "approach": [
+      "dbt = transformations as version-controlled SELECT statements, run in the warehouse (the T in ELT).",
+      "Data quality rules live next to the model as tests: unique and not_null on keys, relationships for foreign keys."
+    ]
+  },
+  {
+    "id": "de-lakehouse-table-format",
+    "section": "de",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "Storage: lakehouse",
+    "title": "What a lakehouse table format adds",
+    "prompt": "A bank stores raw data as Parquet files in cloud object storage. It adopts an open table format such as Delta Lake or Apache Iceberg. What does that add?",
+    "options": [
+      "It converts the Parquet files into a row-oriented database for fast single-row updates",
+      "It replaces object storage with an in-memory cache",
+      "A metadata and transaction log on top of the files: ACID commits, schema enforcement, MERGE and time travel, so warehouse-style SQL can run directly on lake data",
+      "Nothing new; it is just a naming convention for folders"
+    ],
+    "answer": 2,
+    "explanations": [
+      "The data stays columnar Parquet. Table formats add a log of which files make up each version of the table.",
+      "Data stays in object storage. The format is about metadata and transactions, not caching.",
+      "Correct. That combination (cheap open files plus warehouse features) is what people mean by a lakehouse. Engines like Spark, Trino, Snowflake and Databricks can read the same tables.",
+      "Plain folders of files have no transactions: a failed write can leave half a table, and two writers can collide. Table formats fix that."
+    ],
+    "approach": [
+      "Data lake: cheap files, few guarantees. Warehouse: managed tables with SQL and transactions.",
+      "Lakehouse: open table formats (Delta, Iceberg, Hudi) give lake files ACID transactions, schema evolution and time travel."
+    ]
+  },
+  {
+    "id": "de-fact-grain",
+    "section": "de",
+    "type": "mcq",
+    "difficulty": "Medium",
+    "topic": "Star and snowflake schemas",
+    "title": "Choosing the grain of a fact table",
+    "prompt": "You are designing `fact_card_transactions`. Analysts need daily totals by branch today, and fraud analysts will need to drill into single transactions later. What grain should the fact table have?",
+    "options": [
+      "One row per branch per day",
+      "One row per customer, with an array of that customer's transactions",
+      "Daily summary rows and individual transaction rows mixed in the same table, with a flag column",
+      "One row per transaction, the most detailed grain available; daily totals are a GROUP BY or a separate aggregate table"
+    ],
+    "answer": 3,
+    "explanations": [
+      "A daily summary throws away the detail fraud analysts need, and it can't be un-aggregated later.",
+      "Nested arrays make simple aggregations awkward and are not how a fact table is modeled.",
+      "Mixing grains in one table means any SUM double counts unless every query remembers the flag.",
+      "Correct. Declare the grain first, at the lowest level you have. You can always roll up, never drill down past the grain."
+    ],
+    "approach": [
+      "Step 1 of dimensional modeling: state the grain in one sentence (one row per ...).",
+      "Pick the most atomic grain available; build aggregates on top if they are needed for speed."
+    ]
+  },
+  {
     "id": "de-py-parse-logs",
     "section": "de",
     "type": "python",

@@ -805,6 +805,620 @@ window.BANK = (window.BANK || []).concat(
       "Using the dot product identity without clipping, so tiny negative values make np.sqrt return NaN.",
       "Writing a double for loop over i and j, which is O(n^2) Python iterations and far too slow for interview expectations."
     ]
+  },
+  {
+    "id": "np-ml-train-scaler",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Medium",
+    "topic": "ML from scratch",
+    "title": "Scale train and test with train statistics",
+    "prompt": [
+      "Standardizing features is the classic place to leak test data into a model. Write `scale_train_test(X_train, X_test)` that standardizes **both** arrays using the column means and standard deviations of **`X_train` only** (population SD, NumPy's default `ddof=0`).",
+      "",
+      "- If a training column has SD 0 (a constant column), divide by 1 instead, so that column just becomes `x - mean`.",
+      "- Return a tuple `(train_scaled, test_scaled)` of NumPy arrays, each rounded to 4 decimals.",
+      "",
+      "```",
+      "X_train = np.array([[1.0, 10.0], [3.0, 30.0]])",
+      "X_test  = np.array([[5.0, 20.0]])",
+      "scale_train_test(X_train, X_test)",
+      "# (array([[-1., -1.], [ 1.,  1.]]), array([[3., 0.]]))",
+      "```",
+      "Train means are 2 and 20, SDs are 1 and 10, so the test row becomes ((5 - 2) / 1, (20 - 20) / 10)."
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def scale_train_test(X_train, X_test):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def scale_train_test(X_train, X_test):",
+      "    X_train = np.asarray(X_train, dtype=float)",
+      "    X_test = np.asarray(X_test, dtype=float)",
+      "    mean = X_train.mean(axis=0)               # learned from train only",
+      "    std = X_train.std(axis=0)",
+      "    std = np.where(std == 0, 1.0, std)        # constant column: avoid dividing by 0",
+      "    return np.round((X_train - mean) / std, 4), np.round((X_test - mean) / std, 4)",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example",
+        "setup": "Xtr = np.array([[1.0, 10.0], [3.0, 30.0]])\nXte = np.array([[5.0, 20.0]])",
+        "expr": "[a.tolist() for a in scale_train_test(Xtr, Xte)]",
+        "expect": "[[[-1.0, -1.0], [1.0, 1.0]], [[3.0, 0.0]]]"
+      },
+      {
+        "name": "Test uses train statistics, not its own",
+        "setup": "Xtr = np.array([[0.0], [2.0], [4.0]])\nXte = np.array([[10.0], [12.0]])",
+        "expr": "scale_train_test(Xtr, Xte)[1].tolist()",
+        "expect": "[[4.899], [6.1237]]"
+      },
+      {
+        "name": "Constant training column",
+        "setup": "Xtr = np.array([[7.0, 1.0], [7.0, 3.0]])\nXte = np.array([[9.0, 2.0]])",
+        "expr": "[a.tolist() for a in scale_train_test(Xtr, Xte)]",
+        "expect": "[[[0.0, -1.0], [0.0, 1.0]], [[2.0, 0.0]]]"
+      },
+      {
+        "name": "Train columns end up mean 0, SD 1",
+        "setup": "rng = np.random.default_rng(0)\nXtr = rng.normal(50, 8, size=(200, 3))\nXte = rng.normal(50, 8, size=(20, 3))\ntr, te = scale_train_test(Xtr, Xte)",
+        "expr": "(bool(np.allclose(tr.mean(axis=0), 0, atol=1e-3)), bool(np.allclose(tr.std(axis=0), 1, atol=1e-3)), tr.shape, te.shape)",
+        "expect": "(True, True, (200, 3), (20, 3))"
+      },
+      {
+        "name": "Rounded to 4 decimals",
+        "setup": "Xtr = np.array([[0.0], [3.0]])\nXte = np.array([[1.0]])",
+        "expr": "scale_train_test(Xtr, Xte)[1].tolist()",
+        "expect": "[[-0.3333]]"
+      },
+      {
+        "name": "Accepts lists",
+        "setup": "Xtr = [[1, 2], [3, 6]]\nXte = [[2, 4]]",
+        "expr": "[a.tolist() for a in scale_train_test(Xtr, Xte)]",
+        "expect": "[[[-1.0, -1.0], [1.0, 1.0]], [[0.0, 0.0]]]"
+      }
+    ],
+    "approach": [
+      "Fit once, apply twice: compute mean and SD on X_train with axis=0 (one value per column).",
+      "Replace SD 0 with 1 before dividing, using np.where.",
+      "Broadcasting does the rest: (n, d) minus (d,) subtracts the column means from every row."
+    ],
+    "walkthrough": [
+      "`mean = X_train.mean(axis=0)`: one mean per column, from training data only.",
+      "`std = X_train.std(axis=0)`: population SD (ddof=0), the same as scikit-learn's StandardScaler.",
+      "`np.where(std == 0, 1.0, std)`: a constant column would otherwise give 0 / 0 = NaN.",
+      "`(X_test - mean) / std`: the test set reuses the training numbers, exactly like `scaler.transform(X_test)`."
+    ],
+    "mistakes": [
+      "Standardizing X_test with its own mean and SD (or fitting on train and test stacked together). That is leakage, and it also changes what a test value means.",
+      "Using axis=1, which standardizes each row instead of each column.",
+      "Forgetting the constant column, which fills that column with NaN.",
+      "Using ddof=1 when the prompt asks for the population SD."
+    ]
+  },
+  {
+    "id": "np-ml-classification-metrics",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Easy",
+    "topic": "ML from scratch",
+    "title": "Precision, recall and F1 from 0/1 labels",
+    "prompt": [
+      "Write `binary_metrics(y_true, y_pred)` for 0/1 labels (1 = fraud). Return a dict with these keys:",
+      "",
+      "- `tp`, `fp`, `fn`, `tn`: counts as Python ints",
+      "- `precision` = tp / (tp + fp), `recall` = tp / (tp + fn), `f1` = 2 x precision x recall / (precision + recall)",
+      "",
+      "Round the three rates to 4 decimals. When a denominator is 0 (nothing predicted positive, no actual positives, or precision + recall = 0), that rate is `0.0` instead of an error. Use NumPy, not a loop.",
+      "",
+      "```",
+      "binary_metrics([1, 0, 1, 1, 0], [1, 1, 0, 1, 0])",
+      "# {'tp': 2, 'fp': 1, 'fn': 1, 'tn': 1, 'precision': 0.6667, 'recall': 0.6667, 'f1': 0.6667}",
+      "```"
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def binary_metrics(y_true, y_pred):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def binary_metrics(y_true, y_pred):",
+      "    t = np.asarray(y_true) == 1",
+      "    p = np.asarray(y_pred) == 1",
+      "    tp = int((t & p).sum())",
+      "    fp = int((~t & p).sum())",
+      "    fn = int((t & ~p).sum())",
+      "    tn = int((~t & ~p).sum())",
+      "    precision = tp / (tp + fp) if tp + fp else 0.0",
+      "    recall = tp / (tp + fn) if tp + fn else 0.0",
+      "    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0",
+      "    return {'tp': tp, 'fp': fp, 'fn': fn, 'tn': tn,",
+      "            'precision': round(precision, 4), 'recall': round(recall, 4), 'f1': round(f1, 4)}",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example",
+        "setup": "",
+        "expr": "binary_metrics([1, 0, 1, 1, 0], [1, 1, 0, 1, 0])",
+        "expect": "{'tp': 2, 'fp': 1, 'fn': 1, 'tn': 1, 'precision': 0.6667, 'recall': 0.6667, 'f1': 0.6667}"
+      },
+      {
+        "name": "Nothing predicted positive",
+        "setup": "",
+        "expr": "binary_metrics([1, 0, 1, 0], [0, 0, 0, 0])",
+        "expect": "{'tp': 0, 'fp': 0, 'fn': 2, 'tn': 2, 'precision': 0.0, 'recall': 0.0, 'f1': 0.0}"
+      },
+      {
+        "name": "No actual positives",
+        "setup": "",
+        "expr": "binary_metrics([0, 0, 0], [1, 0, 0])",
+        "expect": "{'tp': 0, 'fp': 1, 'fn': 0, 'tn': 2, 'precision': 0.0, 'recall': 0.0, 'f1': 0.0}"
+      },
+      {
+        "name": "Perfect model",
+        "setup": "",
+        "expr": "binary_metrics(np.array([1, 0, 1, 0, 0]), np.array([1, 0, 1, 0, 0]))",
+        "expect": "{'tp': 2, 'fp': 0, 'fn': 0, 'tn': 3, 'precision': 1.0, 'recall': 1.0, 'f1': 1.0}"
+      },
+      {
+        "name": "Imbalanced: accuracy hides misses",
+        "setup": "y = np.array([1] * 10 + [0] * 990)\np = np.zeros(1000, dtype=int)\np[:2] = 1\np[10:14] = 1",
+        "expr": "binary_metrics(y, p)",
+        "expect": "{'tp': 2, 'fp': 4, 'fn': 8, 'tn': 986, 'precision': 0.3333, 'recall': 0.2, 'f1': 0.25}"
+      },
+      {
+        "name": "Counts are Python ints",
+        "setup": "",
+        "expr": "[type(v).__name__ for v in list(binary_metrics([1, 0], [1, 1]).values())[:4]]",
+        "expect": "['int', 'int', 'int', 'int']"
+      }
+    ],
+    "approach": [
+      "Turn both arrays into booleans, then each cell of the confusion matrix is one mask: t & p, ~t & p, t & ~p, ~t & ~p.",
+      "Summing a boolean mask counts the Trues.",
+      "Guard every division: if the denominator is 0, the rate is 0.0."
+    ],
+    "walkthrough": [
+      "`t = np.asarray(y_true) == 1`: a boolean array, True for actual positives.",
+      "`tp = int((t & p).sum())`: predicted positive and actually positive. int() turns the NumPy integer into a plain int.",
+      "`precision = tp / (tp + fp) if tp + fp else 0.0`: the zero-division rule from the prompt.",
+      "`f1`: the harmonic mean of precision and recall, also guarded."
+    ],
+    "mistakes": [
+      "Mixing up FP and FN: FP is predicted positive but actually negative.",
+      "Dividing by zero when the model predicts no positives (this is common on rare-event data).",
+      "Using `and` instead of `&` on arrays, which raises 'truth value of an array is ambiguous'.",
+      "Averaging precision and recall instead of taking the harmonic mean for F1."
+    ]
+  },
+  {
+    "id": "np-ml-kmeans-step",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Medium",
+    "topic": "ML from scratch",
+    "title": "One step of k-means",
+    "prompt": [
+      "Implement one iteration of k-means. `X` has shape `(n, d)` and `centroids` has shape `(k, d)`. Write `kmeans_step(X, centroids)` that returns a tuple `(labels, new_centroids)`:",
+      "",
+      "1. **Assign:** each point gets the index of its nearest centroid by Euclidean distance. If two centroids are equally close, pick the **lower** index.",
+      "2. **Update:** each new centroid is the mean of the points assigned to it. If a centroid gets **no** points, it keeps its old position.",
+      "",
+      "Return `labels` as a list of ints and `new_centroids` as a nested list, rounded to 4 decimals. No Python loop over the points (a loop over the k centroids is fine).",
+      "",
+      "```",
+      "X = np.array([[0.0, 0.0], [0.0, 2.0], [10.0, 0.0], [10.0, 2.0]])",
+      "C = np.array([[1.0, 1.0], [9.0, 1.0]])",
+      "kmeans_step(X, C)",
+      "# ([0, 0, 1, 1], [[0.0, 1.0], [10.0, 1.0]])",
+      "```"
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def kmeans_step(X, centroids):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def kmeans_step(X, centroids):",
+      "    X = np.asarray(X, dtype=float)",
+      "    C = np.asarray(centroids, dtype=float)",
+      "    d2 = ((X[:, None, :] - C[None, :, :]) ** 2).sum(axis=2)   # (n, k) squared distances",
+      "    labels = d2.argmin(axis=1)                                  # argmin keeps the first (lowest) index on ties",
+      "    new = C.copy()",
+      "    for j in range(len(C)):",
+      "        members = X[labels == j]",
+      "        if len(members):",
+      "            new[j] = members.mean(axis=0)",
+      "    return labels.tolist(), np.round(new, 4).tolist()",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example",
+        "setup": "X = np.array([[0.0, 0.0], [0.0, 2.0], [10.0, 0.0], [10.0, 2.0]])\nC = np.array([[1.0, 1.0], [9.0, 1.0]])",
+        "expr": "kmeans_step(X, C)",
+        "expect": "([0, 0, 1, 1], [[0.0, 1.0], [10.0, 1.0]])"
+      },
+      {
+        "name": "Tie goes to the lower index",
+        "setup": "X = np.array([[5.0, 0.0], [0.0, 0.0]])\nC = np.array([[0.0, 0.0], [10.0, 0.0]])",
+        "expr": "kmeans_step(X, C)",
+        "expect": "([0, 0], [[2.5, 0.0], [10.0, 0.0]])"
+      },
+      {
+        "name": "Empty cluster keeps its centroid",
+        "setup": "X = np.array([[0.0], [1.0], [2.0]])\nC = np.array([[1.0], [50.0]])",
+        "expr": "kmeans_step(X, C)",
+        "expect": "([0, 0, 0], [[1.0], [50.0]])"
+      },
+      {
+        "name": "Three clusters",
+        "setup": "X = np.array([[1.0, 1.0], [1.5, 2.0], [8.0, 8.0], [9.0, 9.5], [0.5, 9.0], [1.0, 8.0]])\nC = np.array([[0.0, 0.0], [10.0, 10.0], [0.0, 10.0]])",
+        "expr": "kmeans_step(X, C)",
+        "expect": "([0, 0, 1, 1, 2, 2], [[1.25, 1.5], [8.5, 8.75], [0.75, 8.5]])"
+      },
+      {
+        "name": "Means are rounded",
+        "setup": "X = np.array([[0.0], [1.0], [1.0]])\nC = np.array([[0.0]])",
+        "expr": "kmeans_step(X, C)",
+        "expect": "([0, 0, 0], [[0.6667]])"
+      },
+      {
+        "name": "Return types",
+        "setup": "out = kmeans_step(np.array([[0.0, 0.0], [4.0, 4.0]]), np.array([[0.0, 0.0], [4.0, 4.0]]))",
+        "expr": "(type(out[0][0]).__name__, type(out[1]).__name__, out)",
+        "expect": "('int', 'list', ([0, 1], [[0.0, 0.0], [4.0, 4.0]]))"
+      }
+    ],
+    "approach": [
+      "Broadcast X to (n, 1, d) and the centroids to (1, k, d); subtracting gives every point-centroid difference at once, shape (n, k, d).",
+      "Square and sum over the last axis to get an (n, k) distance table. Squared distance has the same nearest centroid as distance.",
+      "argmin over axis=1 gives each point's cluster, and it returns the first index on ties.",
+      "Update with a short loop over the k clusters, skipping empty ones."
+    ],
+    "walkthrough": [
+      "`X[:, None, :] - C[None, :, :]`: shape (n, k, d), every point minus every centroid.",
+      "`.sum(axis=2)`: squared Euclidean distance, shape (n, k).",
+      "`d2.argmin(axis=1)`: nearest centroid per point; ties go to the lowest index.",
+      "`members = X[labels == j]`: the points in cluster j; their mean is the new centroid unless there are none."
+    ],
+    "mistakes": [
+      "Taking the mean of an empty cluster, which gives NaN (and a warning) instead of keeping the old centroid.",
+      "Using argmax instead of argmin.",
+      "Summing over the wrong axis and getting distances per coordinate instead of per centroid.",
+      "In real work, running k-means on unscaled features, so the feature with the biggest numbers decides every distance. (Here the data is given as is.)"
+    ]
+  },
+  {
+    "id": "np-ml-least-squares",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Medium",
+    "topic": "ML from scratch",
+    "title": "Linear regression with least squares",
+    "prompt": [
+      "Fit a linear regression **with an intercept** by least squares. `X` has shape `(n, d)` and `y` has shape `(n,)`. Write `fit_linear(X, y)` that returns the weights as a list `[intercept, w1, ..., wd]`, rounded to 4 decimals.",
+      "",
+      "Add a column of ones to `X` for the intercept and solve with `np.linalg.lstsq(A, y, rcond=None)`. Don't invert `X.T @ X` yourself: that fails when two columns are identical, and `lstsq` doesn't.",
+      "",
+      "```",
+      "X = np.array([[0.0], [1.0], [2.0], [3.0]])",
+      "y = np.array([1.0, 3.0, 5.0, 7.0])",
+      "fit_linear(X, y)",
+      "# [1.0, 2.0]        (y = 1 + 2x)",
+      "```"
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def fit_linear(X, y):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def fit_linear(X, y):",
+      "    X = np.asarray(X, dtype=float)",
+      "    y = np.asarray(y, dtype=float)",
+      "    A = np.column_stack([np.ones(len(X)), X])        # intercept column first",
+      "    w, *_ = np.linalg.lstsq(A, y, rcond=None)",
+      "    return [round(float(v), 4) + 0.0 for v in w]     # + 0.0 turns -0.0 into 0.0",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example: y = 1 + 2x",
+        "setup": "X = np.array([[0.0], [1.0], [2.0], [3.0]])\ny = np.array([1.0, 3.0, 5.0, 7.0])",
+        "expr": "fit_linear(X, y)",
+        "expect": "[1.0, 2.0]"
+      },
+      {
+        "name": "Two features",
+        "setup": "X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 3.0], [3.0, 1.0]])\ny = 4 + 2 * X[:, 0] - 1 * X[:, 1]",
+        "expr": "fit_linear(X, y)",
+        "expect": "[4.0, 2.0, -1.0]"
+      },
+      {
+        "name": "Noisy points: best fit line",
+        "setup": "X = np.array([[1.0], [2.0], [3.0], [4.0]])\ny = np.array([2.0, 3.0, 5.0, 6.0])",
+        "expr": "fit_linear(X, y)",
+        "expect": "[0.5, 1.4]"
+      },
+      {
+        "name": "Flat data: zero slope",
+        "setup": "X = np.array([[1.0], [2.0], [3.0]])\ny = np.array([5.0, 5.0, 5.0])",
+        "expr": "fit_linear(X, y)",
+        "expect": "[5.0, 0.0]"
+      },
+      {
+        "name": "Duplicated column does not crash",
+        "setup": "x = np.array([0.0, 1.0, 2.0, 3.0])\nX = np.column_stack([x, x])\ny = 1 + 2 * x",
+        "expr": "fit_linear(X, y)",
+        "expect": "[1.0, 1.0, 1.0]"
+      },
+      {
+        "name": "Length is d + 1",
+        "setup": "rng = np.random.default_rng(1)\nX = rng.normal(size=(30, 4))\ny = X @ np.array([1.0, -2.0, 0.5, 3.0]) + 7",
+        "expr": "fit_linear(X, y)",
+        "expect": "[7.0, 1.0, -2.0, 0.5, 3.0]"
+      }
+    ],
+    "approach": [
+      "Least squares picks the weights that minimize the sum of squared errors.",
+      "The intercept is just a weight on a column of ones, so prepend that column with np.column_stack.",
+      "np.linalg.lstsq returns (weights, residuals, rank, singular values); keep the first."
+    ],
+    "walkthrough": [
+      "`A = np.column_stack([np.ones(len(X)), X])`: shape (n, d + 1), ones first so the intercept comes first.",
+      "`w, *_ = np.linalg.lstsq(A, y, rcond=None)`: solves min ||A w - y||^2. With duplicated columns it returns the smallest-norm answer, splitting the weight evenly.",
+      "`round(float(v), 4) + 0.0`: plain rounded floats; adding 0.0 cleans up a -0.0."
+    ],
+    "mistakes": [
+      "Forgetting the intercept column, which forces the line through the origin.",
+      "Using np.linalg.inv(X.T @ X): it fails or gives garbage when columns are collinear.",
+      "Putting the ones column last, so the intercept ends up at the end of the list.",
+      "Leaving out rcond=None, which triggers a FutureWarning in older NumPy versions."
+    ]
+  },
+  {
+    "id": "np-ml-log-loss",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Medium",
+    "topic": "ML from scratch",
+    "title": "Log loss with clipping",
+    "prompt": [
+      "Log loss (binary cross-entropy) is what logistic regression minimizes. For 0/1 labels `y` and predicted probabilities `p`:",
+      "",
+      "`loss = -mean( y * log(p) + (1 - y) * log(1 - p) )`",
+      "",
+      "Write `log_loss(y_true, p_pred, eps=1e-15)`. First **clip** the probabilities to `[eps, 1 - eps]` so that a confident wrong prediction (p = 0 for a real 1) gives a large but finite loss instead of infinity. Return a float rounded to 4 decimals.",
+      "",
+      "```",
+      "log_loss([1, 0], [0.9, 0.1])",
+      "# 0.1054       (both predictions are 90% confident and right: -ln 0.9)",
+      "```"
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def log_loss(y_true, p_pred, eps=1e-15):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def log_loss(y_true, p_pred, eps=1e-15):",
+      "    y = np.asarray(y_true, dtype=float)",
+      "    p = np.clip(np.asarray(p_pred, dtype=float), eps, 1 - eps)",
+      "    loss = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))",
+      "    return round(float(loss), 4)",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example",
+        "setup": "",
+        "expr": "log_loss([1, 0], [0.9, 0.1])",
+        "expect": "0.1054"
+      },
+      {
+        "name": "Coin-flip predictions cost ln 2",
+        "setup": "",
+        "expr": "log_loss([1, 0, 1, 0], [0.5, 0.5, 0.5, 0.5])",
+        "expect": "0.6931"
+      },
+      {
+        "name": "Confident and wrong is finite",
+        "setup": "",
+        "expr": "log_loss([1], [0.0])",
+        "expect": "34.5388"
+      },
+      {
+        "name": "Perfect predictions",
+        "setup": "",
+        "expr": "log_loss(np.array([1, 0, 1]), np.array([1.0, 0.0, 1.0]))",
+        "expect": "0.0"
+      },
+      {
+        "name": "Mixed predictions",
+        "setup": "",
+        "expr": "log_loss([1, 1, 0, 0], [0.8, 0.4, 0.3, 0.1])",
+        "expect": "0.4004"
+      },
+      {
+        "name": "Custom eps",
+        "setup": "",
+        "expr": "log_loss([1], [0.0], eps=0.01)",
+        "expect": "4.6052"
+      }
+    ],
+    "approach": [
+      "Clip first with np.clip(p, eps, 1 - eps). That one line is what makes the function safe.",
+      "Compute both terms for every row at once; y and 1 - y switch the right term on.",
+      "Take the mean, then negate."
+    ],
+    "walkthrough": [
+      "`np.clip(..., eps, 1 - eps)`: keeps log() away from 0.",
+      "`y * np.log(p) + (1 - y) * np.log(1 - p)`: the log-likelihood of each row.",
+      "`-np.mean(...)`: average negative log-likelihood. Lower is better; 0 is perfect."
+    ],
+    "mistakes": [
+      "Not clipping, so p = 0 for a true 1 gives -inf, and 0 * log(0) gives nan.",
+      "Forgetting the minus sign, so the loss comes out negative.",
+      "Summing instead of averaging.",
+      "Using np.log10 instead of the natural log."
+    ]
+  },
+  {
+    "id": "np-ml-kfold-indices",
+    "section": "numpy",
+    "type": "python",
+    "packages": [
+      "numpy"
+    ],
+    "difficulty": "Easy",
+    "topic": "ML from scratch",
+    "title": "k-fold cross-validation indices",
+    "prompt": [
+      "Write `kfold_indices(n, k)` that splits row indices `0 .. n-1` into `k` contiguous folds, in order and without shuffling (like scikit-learn's `KFold(n_splits=k)`). When `n` is not divisible by `k`, the **first** `n % k` folds get one extra row.",
+      "",
+      "Return a list of `k` pairs `[train, test]`, where `test` is that fold's indices and `train` is every other index, both sorted lists of ints.",
+      "",
+      "```",
+      "kfold_indices(5, 2)",
+      "# [[[3, 4], [0, 1, 2]], [[0, 1, 2], [3, 4]]]",
+      "```",
+      "Fold sizes are 3 and 2 because 5 % 2 = 1, so the first fold gets the extra row."
+    ],
+    "starter": [
+      "import numpy as np",
+      "",
+      "",
+      "def kfold_indices(n, k):",
+      "    # Write your code here",
+      "    pass",
+      ""
+    ],
+    "solution": [
+      "import numpy as np",
+      "",
+      "",
+      "def kfold_indices(n, k):",
+      "    idx = np.arange(n)",
+      "    sizes = np.full(k, n // k)",
+      "    sizes[: n % k] += 1                 # first n % k folds get one extra row",
+      "    out, start = [], 0",
+      "    for size in sizes:",
+      "        test = idx[start:start + size]",
+      "        train = np.concatenate([idx[:start], idx[start + size:]])",
+      "        out.append([train.tolist(), test.tolist()])",
+      "        start += size",
+      "    return out",
+      ""
+    ],
+    "tests": [
+      {
+        "name": "Example",
+        "setup": "",
+        "expr": "kfold_indices(5, 2)",
+        "expect": "[[[3, 4], [0, 1, 2]], [[0, 1, 2], [3, 4]]]"
+      },
+      {
+        "name": "Even split",
+        "setup": "",
+        "expr": "kfold_indices(6, 3)",
+        "expect": "[[[2, 3, 4, 5], [0, 1]], [[0, 1, 4, 5], [2, 3]], [[0, 1, 2, 3], [4, 5]]]"
+      },
+      {
+        "name": "Fold sizes with a remainder",
+        "setup": "",
+        "expr": "[len(test) for _, test in kfold_indices(10, 3)]",
+        "expect": "[4, 3, 3]"
+      },
+      {
+        "name": "Every index is tested exactly once",
+        "setup": "folds = kfold_indices(23, 4)",
+        "expr": "sorted(i for _, test in folds for i in test) == list(range(23))",
+        "expect": "True"
+      },
+      {
+        "name": "Train and test never overlap",
+        "setup": "folds = kfold_indices(17, 5)",
+        "expr": "all(not set(tr) & set(te) and len(tr) + len(te) == 17 for tr, te in folds)",
+        "expect": "True"
+      },
+      {
+        "name": "Leave one out (k = n)",
+        "setup": "",
+        "expr": "kfold_indices(3, 3)",
+        "expect": "[[[1, 2], [0]], [[0, 2], [1]], [[0, 1], [2]]]"
+      }
+    ],
+    "approach": [
+      "Fold sizes: n // k each, plus 1 for the first n % k folds.",
+      "Walk a start pointer through the indices; each fold's test block is idx[start:start + size].",
+      "Train is everything before and after the block, joined with np.concatenate."
+    ],
+    "walkthrough": [
+      "`sizes = np.full(k, n // k)` then `sizes[: n % k] += 1`: the sizes add up to n.",
+      "`test = idx[start:start + size]`: one contiguous block.",
+      "`train = np.concatenate([idx[:start], idx[start + size:]])`: all other rows, still sorted.",
+      "`.tolist()`: plain Python ints for the output."
+    ],
+    "mistakes": [
+      "Giving the extra rows to the last folds instead of the first (np.array_split and scikit-learn both put them first).",
+      "Dropping the leftover n % k rows so some indices are never tested.",
+      "Letting a test index appear in its own fold's train list (leakage across the split).",
+      "Shuffling time-ordered data in real work: for time series use a forward-chaining split instead."
+    ]
   }
 ]
 );

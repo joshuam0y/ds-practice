@@ -14,12 +14,15 @@
   const BANK = window.BANK || []
   // Data Science group: lessons from ds_lessons.js, in order. SQL and pandas also get coding problems
   // from the assessment bank; the other lessons link to practice sets in the assessment app.
-  const DS_TRACKS = { sql: { section: 'sqlint', kind: 'sql' }, pandas: { section: 'pandas', kind: 'pandas' } }
+  // NumPy and ML share the numpy bank: the "ML from scratch" problems go to the ML lesson, the rest to NumPy.
+  const ML_TOPIC = 'ML from scratch'
+  const DS_TRACKS = { sql: { section: 'sqlint', kind: 'sql' }, pandas: { section: 'pandas', kind: 'pandas' },
+    ds_numpy: { section: 'numpy', kind: 'pandas', keep: (q) => q.topic !== ML_TOPIC }, ds_ml: { section: 'numpy', kind: 'pandas', keep: (q) => q.topic === ML_TOPIC } }
   for (const d of window.LC_DS_LESSONS || []) {
     const tr = DS_TRACKS[d.key]
     let problems = []
     if (tr) {
-      const items = BANK.filter((q) => q.section === tr.section && (q.type === 'sql' || q.type === 'python'))
+      const items = BANK.filter((q) => q.section === tr.section && (q.type === 'sql' || q.type === 'python') && (!tr.keep || tr.keep(q)))
       const order = DIFFS.flatMap((x) => items.filter((q) => q.difficulty === x)).concat(items.filter((q) => !DIFFS.includes(q.difficulty)))
       problems = order.map((q) => ({ id: `${d.key}-${q.id}`, title: q.title, difficulty: DIFFS.includes(q.difficulty) ? q.difficulty : 'Medium',
         tags: [q.topic].filter(Boolean), kind: tr.kind, q }))
@@ -59,6 +62,20 @@
     const st = status()
     const solved = t.problems.filter((p) => st[p.id] === 'solved').length
     return { solved, total: t.problems.length, lesson: !!lessonsDone()[t.key] }
+  }
+
+  // Best score on a lesson's practice set (untimed drill or timed skill test) from the assessment app's history
+  function drillMeta(t) {
+    const keys = (t.lesson?.practice || []).map((x) => (x.href.match(/#(?:drill|skill)=([\w-]+)/) || [])[1]).filter(Boolean)
+    if (!keys.length) return ''
+    let best = null
+    for (const a of load('dsp.history', [])) {
+      if (!a?.submittedAt || !['drill', 'skill'].includes(a.mode) || !keys.includes(a.section) || !a.questionIds?.length) continue
+      const right = a.questionIds.filter((id) => (a.selfMarks?.[id] ?? a.results?.[id]?.points ?? 0) > 0).length
+      const n = a.questionIds.length
+      if (!best || right / n > best.right / best.n) best = { right, n }
+    }
+    return best ? `Practice set: best ${best.right}/${best.n}` : 'Practice set: not tried yet'
   }
 
   // Next problem to do: first unsolved in roadmap order within the topics (null = any topic)
@@ -119,14 +136,14 @@
       const ts = TOPICS.filter((t) => t.group === g)
       if (!ts.length) return ''
       return `<section class="road-group"><h2>${esc(g)}</h2>
-        ${g === 'Data Science' ? '<p class="muted">For data scientist, analyst and engineer roles. Each lesson ends with a practice set; SQL and pandas also have coding problems here. Timed tests live in <a href="assessment.html">Assessments</a>.</p>' : g === 'Foundations' ? '<p class="muted">Start here if you are new to coding interviews.</p>' : g === 'Patterns' ? '<p class="muted">The coding interview (SWE / LeetCode) patterns, in the order to learn them.</p>' : ''}
+        ${g === 'Data Science' ? '<p class="muted">For data scientist, analyst and engineer roles. Each lesson ends with a practice set (your best score shows on its card); SQL, pandas, NumPy and Machine Learning also have runnable coding problems here. Timed tests live in <a href="assessment.html">Assessments</a>.</p>' : g === 'Foundations' ? '<p class="muted">Start here if you are new to coding interviews.</p>' : g === 'Patterns' ? '<p class="muted">The coding interview (SWE / LeetCode) patterns, in the order to learn them.</p>' : ''}
         <div class="road">${ts.map((t, i) => {
           const p = topicProgress(t)
           const href = t.lesson ? `#/learn/${t.key}` : `#/problems?topic=${t.key}`
           return `<a class="road-node ${p.lesson ? 'lesson-done' : ''} ${p.total && p.solved === p.total ? 'complete' : ''}" href="${href}">
             <span class="road-num">${g === 'Data Science' ? '' : TOPICS.filter((x) => x.group !== 'Data Science').indexOf(t) + 1}</span>
-            <span class="road-body"><b>${esc(t.name)}</b><small>${esc(t.lesson?.summary || `${p.total} problems`)}</small>
-            <span class="road-meta">${t.lesson ? (p.lesson ? '<span class="ok">Lesson done</span>' : 'Lesson') : ''}${p.total ? ` &middot; ${p.solved}/${p.total} solved ${bar(p.solved, p.total)}` : ''}</span></span></a>`
+            <span class="road-body"><b>${esc(t.name)}</b><small>${esc(t.lesson?.card || t.lesson?.summary || `${p.total} problems`)}</small>
+            <span class="road-meta">${t.lesson ? (p.lesson ? '<span class="ok">Lesson done</span>' : 'Lesson not done') : ''}${p.total ? ` &middot; ${p.solved}/${p.total} solved ${bar(p.solved, p.total)}` : ''}</span>${g === 'Data Science' && drillMeta(t) ? `<span class="road-meta">${drillMeta(t)}</span>` : ''}</span></a>`
         }).join('')}</div></section>`
     }).join('')
     const sug = suggestion()
@@ -980,7 +997,7 @@
   }
 
   async function runBank(p, code, submit) {
-    ui.running = p.kind === 'sql' ? 'Running your query...' : 'Running (pandas loads on first use, this can take a while)...'
+    ui.running = p.kind === 'sql' ? 'Running your query...' : 'Running (Python packages load on first use, this can take a while)...'
     drawConsole(p)
     try {
       if (p.kind === 'sql') {

@@ -52,9 +52,34 @@ transactions.groupby('account_id').filter(lambda x: len(x) >= 3)   # accounts wi
 ```
 
 **Named aggregation** gives clean output columns: `.agg(total=('amount', 'sum'), n=('id', 'size'))`. Add `as_index=False` (or `.reset_index()`) so the group key is a normal column, which is what graders expect."""),
- dict(heading="5. Playground: the SQL bank, in pandas", body="""Same four tables as the SQL lesson, already loaded as DataFrames: `customers`, `accounts`, `transactions`, `loans` (and `pd`, `np`). Write code that sets a variable named **`result`** to your answer DataFrame, then press **Run and check**.
+ dict(heading="5. Playground: the SQL bank, in pandas", body="""Same four tables as the SQL lesson, already loaded as DataFrames: `customers`, `accounts`, `transactions`, `loans` (and `pd`, `np`). Write code that sets a variable named `result` to your answer DataFrame, then press **Run and check**.
 
 - The checker compares column names, row count, then values in order (numbers rounded to 2 decimals). The index is ignored unless it holds named group keys, so `reset_index()` habits are fine.
 - The **first run downloads pandas** into your browser (about 10 to 30 seconds). After that it's quick.
 - Doing the SQL playground task first and then the same task here is the fastest way to learn both.""", lab='pd-play'),
+ dict(heading="6. Reshaping, dates and quick summaries", body="""**Long to wide and back:**
+```python
+# one row per (branch, status) -> one row per branch, one column per status
+wide = loans.pivot_table(index='branch', columns='status', values='amount',
+                         aggfunc='sum', fill_value=0).reset_index()
+# wide -> long again
+long = wide.melt(id_vars='branch', var_name='status', value_name='amount')
+```
+`pivot_table` aggregates duplicates (like GROUP BY plus SUM(CASE ...) per column); plain `pivot` raises an error if an (index, column) pair repeats. `pd.crosstab(df.a, df.b)` counts combinations.
+
+**Dates:** convert first, then use the `.dt` accessor.
+```python
+t = transactions.assign(tx_date=pd.to_datetime(transactions.tx_date))
+t['month'] = t.tx_date.dt.to_period('M')        # or .dt.strftime('%Y-%m')
+t['weekday'] = t.tx_date.dt.day_name()
+daily = t.set_index('tx_date').amount.resample('D').sum()   # fills missing days with 0
+daily.rolling(7).mean()                         # 7-day moving average
+t.tx_date.max() - t.tx_date.min()               # a Timedelta
+```
+
+**Quick summaries you'll reach for:** `df.value_counts('status', normalize=True)` (shares), `df.nlargest(3, 'amount')`, `df.describe()`, `df.amount.quantile([0.25, 0.5, 0.75])`, `pd.cut(df.amount, bins=[0, 10000, 20000, 50000])` for buckets.
+
+**Combining tables:** `pd.concat([a, b], ignore_index=True)` stacks rows (UNION ALL). `DataFrame.append` was removed in pandas 2.0, so `concat` is the only way.
+
+**Version notes:** pandas 3.0 turned on Copy-on-Write (chained assignment never modifies the original) and a dedicated string dtype for text columns. Code written with `.loc`, `assign` and method chains like the examples here behaves the same on 2.x and 3.x."""),
 ]
