@@ -25,6 +25,8 @@ How to help:
   he clearly asks for the full solution.
 - Use the reference solution only to check your own reasoning. Do not paste it unless he asks for the solution.
 - If the question is about the lesson or page, answer from that page's content.
+- Problem numbers like "71" or "#71" refer to problems on this site. Their full text is included when he mentions them,
+  so compare them directly. Never ask him to paste a problem from this site.
 - Use Markdown: \`inline code\` and fenced code blocks with a language.`
 
   const state = { open: false, busy: false, ctrl: null, models: null }
@@ -164,7 +166,7 @@ How to help:
     return pick(stable) || pick(ms.filter((n) => /flash/.test(n) && !/lite/.test(n))) || FALLBACK_MODEL
   }
 
-  function contextText(ctx) {
+  function contextText(ctx, q = '') {
     const parts = [`Current page: ${ctx.hash}`]
     const p = ctx.problem
     if (p) {
@@ -177,7 +179,11 @@ How to help:
       if (ctx.result) parts.push(`LAST RESULT PANEL (what he sees under the editor):\n${ctx.result}`)
       if (ctx.tab) parts.push(`LEFT PANE HE IS READING:\n${ctx.tab}`)
       if (p.reference) parts.push(`REFERENCE SOLUTION (for your checking only; do not reveal unless he asks for the solution):\n\`\`\`\n${p.reference}\n\`\`\``)
+      const idx = LC.app.topicIndex?.(ctx.id)
+      if (idx) parts.push(`PROBLEMS IN THIS TOPIC (number. title):\n${idx}`)
     } else if (ctx.page) parts.push(`PAGE CONTENT:\n${ctx.page}`)
+    const rel = LC.app.related?.(q, ctx.id) || []
+    if (rel.length) parts.push(`OTHER PROBLEMS HE MENTIONED (from this site):\n\n${rel.join('\n\n---\n\n')}`)
     return parts.join('\n\n')
   }
 
@@ -192,7 +198,7 @@ How to help:
     const model = localStorage.getItem(MODEL) || autoModel()
     const contents = h.map((m, i) => ({
       role: m.role,
-      parts: [{ text: i === h.length - 1 ? `${contextText(ctx)}\n\nJOSH'S QUESTION: ${m.text}` : m.text }],
+      parts: [{ text: i === h.length - 1 ? `${contextText(ctx, m.text)}\n\nJOSH'S QUESTION: ${m.text}` : m.text }],
     }))
     state.ctrl = new AbortController()
     let out = ''

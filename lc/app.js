@@ -1227,6 +1227,7 @@
         tables: q?.tables ? q.tables.map((t) => `${t.name}(${t.columns.map((c) => c.join(' ')).join(', ')})`).join('\n') : '',
         reference: LC.text(q ? q.solution : p.solution),
       }
+      ctx.id = p.id
       ctx.code = LC.editor?.getValue?.() || ''
       ctx.selection = LC.editor?.cm?.getSelection?.() || ''
       ctx.result = (app.querySelector('#cbody')?.innerText || '').slice(0, 3000)
@@ -1235,5 +1236,35 @@
     }
     return ctx
   }
-  LC.app = { PROBLEMS, TOPICS, route, context }
+  // Short description of any problem, for the tutor when Josh mentions another problem by number or title
+  function brief(p) {
+    const q = p.q
+    const st = status()[p.id] || 'not started'
+    const mine = localStorage.getItem(`lc.code.${p.id}`)
+    return [`PROBLEM ${p.num}. ${p.title} (${p.difficulty}, topic: ${topicName(p.topic)}, Josh's status: ${st})`,
+      LC.text(q ? q.prompt : p.statement),
+      (p.examples || []).slice(0, 2).map((e) => `Input: ${e.input}\nOutput: ${e.output}`).join('\n'),
+      `Reference solution:\n\`\`\`\n${LC.text(q ? q.solution : p.solution)}\n\`\`\``,
+      mine ? `Josh's saved code for it:\n\`\`\`\n${mine}\n\`\`\`` : ''].filter(Boolean).join('\n\n')
+  }
+  // Problems a question refers to: "71", "#71", "problem 71", or a title. Also the problems right before and after.
+  function related(text, currentId) {
+    const out = new Map()
+    const add = (p) => { if (p && p.id !== currentId && out.size < 6) out.set(p.id, p) }
+    for (const m of String(text).matchAll(/(?:#|\b(?:problem|question|q|number|no\.?)\s*)?\b(\d{1,3})\b/gi)) {
+      const n = +m[1]
+      if (n >= 1 && n <= PROBLEMS.length) add(PROBLEMS[n - 1])
+    }
+    const low = String(text).toLowerCase()
+    for (const p of PROBLEMS) if (p.title.length > 6 && low.includes(p.title.toLowerCase())) add(p)
+    return [...out.values()].map(brief)
+  }
+  // One line per problem in the current topic, so the tutor knows what comes before and after
+  function topicIndex(id) {
+    const p = PROBLEM[id]
+    if (!p) return ''
+    const st = status()
+    return TOPIC[p.topic].order.map((x) => PROBLEM[x]).map((q) => `${q.num}. ${q.title} (${q.difficulty}${st[q.id] ? `, ${st[q.id]}` : ''})${q.id === id ? '  <- current' : ''}`).join('\n')
+  }
+  LC.app = { PROBLEMS, TOPICS, route, context, related, topicIndex }
 })()
