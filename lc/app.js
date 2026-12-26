@@ -115,7 +115,7 @@
       <a class="brand" href="#/"><span class="logo">{ }</span> DS Practice</a>
       <nav>${nav.map(([k, h, n]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${n}</a>`).join('')}
         <a href="assessment.html" title="Timed data science, analyst and engineer assessments">Assessments</a></nav>
-      <div class="top-right"><span class="solved-pill" title="Problems solved">${solved} / ${PROBLEMS.length} solved</span>
+      <div class="top-right"><button class="btn btn-sm ask-ai" id="ask-ai" title="Ask the AI tutor about this page (Cmd/Ctrl + I)">Ask AI</button><span class="solved-pill" title="Problems solved">${solved} / ${PROBLEMS.length} solved</span>
         <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">${theme() === 'dark' ? '&#9788;' : '&#9790;'}</button></div>
     </header>
     <main class="${opts.full ? 'full' : 'page'}">${body}</main>`
@@ -1208,5 +1208,32 @@
   })
   window.addEventListener('hashchange', route)
   route()
-  LC.app = { PROBLEMS, TOPICS, route }
+  // What the AI tutor (lc/tutor.js) sees: the page, the problem, the code and the last result
+  function context() {
+    const hash = location.hash || '#/'
+    const ctx = { hash, inMock: false, page: (app.querySelector('main')?.innerText || '').slice(0, 40000) }
+    const m = hash.match(/^#\/p\/([^?]+)/)
+    const p = m && PROBLEM[decodeURIComponent(m[1])]
+    if (p) {
+      const mk = activeMock()
+      ctx.inMock = !!(mk && Date.now() < mk.end && (mk.ids || []).includes(p.id))
+      const q = p.q
+      ctx.problem = {
+        title: `${p.num}. ${p.title}`, difficulty: p.difficulty, topic: topicName(p.topic),
+        language: p.kind === 'sql' ? 'SQL (SQLite in the browser, MySQL-style functions supported)' : 'Python 3',
+        statement: LC.text(q ? q.prompt : p.statement),
+        examples: (p.examples || []).map((e) => `Input: ${e.input}\nOutput: ${e.output}`).join('\n\n'),
+        constraints: (p.constraints || []).join('\n'),
+        tables: q?.tables ? q.tables.map((t) => `${t.name}(${t.columns.map((c) => c.join(' ')).join(', ')})`).join('\n') : '',
+        reference: LC.text(q ? q.solution : p.solution),
+      }
+      ctx.code = LC.editor?.getValue?.() || ''
+      ctx.selection = LC.editor?.cm?.getSelection?.() || ''
+      ctx.result = (app.querySelector('#cbody')?.innerText || '').slice(0, 3000)
+      ctx.tab = app.querySelector('#lbody')?.innerText?.slice(0, 3000) || ''
+      ctx.page = ''
+    }
+    return ctx
+  }
+  LC.app = { PROBLEMS, TOPICS, route, context }
 })()

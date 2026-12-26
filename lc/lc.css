@@ -428,3 +428,25 @@ pre.err { background: color-mix(in srgb, var(--red) 12%, var(--panel)); color: v
 .vz-code pre.code .cl { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vz-code pre.code { --gut: calc(2.2em + 12px); }
 .vz-code pre.code code { white-space: normal; }
+
+/* ---------- AI tutor (lc/tutor.js) ---------- */
+.ask-ai { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+.tutor-panel { position: fixed; right: 14px; top: 60px; z-index: 50; width: min(420px, calc(100vw - 24px)); height: min(620px, calc(100vh - 90px));
+  display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); overflow: hidden; }
+.tutor-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); }
+.tutor-head .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+.tutor-head .icon-btn.small { font-size: 12.5px; color: var(--muted); }
+.tutor-msgs { flex: 1; overflow-y: auto; padding: 12px 14px; font-size: 14px; }
+.tutor-msgs ol { padding-left: 18px; }
+.tutor-msg { margin-bottom: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.tutor-msg.user { background: var(--panel2); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; margin-left: 30px; }
+.tutor-msg pre { overflow-x: auto; font-size: 12.5px; }
+.tutor-msg p { margin: 0 0 8px; }
+.tutor-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); }
+.tutor-chip { border: 1px solid var(--border); background: var(--panel2); color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.tutor-chip:hover { border-color: var(--accent); }
+.tutor-input { display: flex; gap: 8px; padding: 8px 12px 12px; align-items: flex-end; }
+.tutor-input textarea { flex: 1; resize: none; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: var(--bg); color: var(--text); font: 14px var(--sans); }
+.tutor-panel .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.tutor-panel .field input, .tutor-panel .field select { border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: var(--bg); color: var(--text); font: 14px var(--sans); }
+@media print { #tutor { display: none; } }
