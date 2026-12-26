@@ -306,5 +306,13 @@ FROM d GROUP BY user_id, grp;
 
 In a live interview, say step 1 out loud: *"The output is one row per branch, sorted by total descending with branch name as the tie-break, so I'll GROUP BY branch."*
 
-**Your SQL path:** this lesson and its playgrounds, then the site's SQL problems (Practice it, below), then **LeetCode SQL 50** in order. Do each SQL 50 problem cold, then read one top solution and write down any new function in your notes."""),
+**Your SQL path:** this lesson and its playgrounds, then the site's SQL problems (Practice it, below), then **LeetCode SQL 50** in order. Do each SQL 50 problem cold, then read one top solution and write down any new function in your notes.
+
+**What changes on LeetCode (and HackerRank, CodeSignal):**
+- **The engine is MySQL.** This site runs your SQL the MySQL way too, so the same habits work in both places: `/` is real division (`2 / 3` is 0.6667), `IF(cond, a, b)`, `IFNULL`, `DATE_ADD(d, INTERVAL 1 DAY)`, `DATE_SUB`, `DATEDIFF(later, earlier)`, `DATE_FORMAT(d, '%Y-%m')`, `LEFT(s, n)`, `REGEXP`, `GROUP_CONCAT(DISTINCT x ORDER BY x SEPARATOR ',')`, and text compares without caring about case (`'alice' = 'Alice'`).
+- **"Return the result table in any order"** means the checker ignores row order, so ORDER BY is optional there. Here, and when a prompt names a sort, it is not.
+- **Column names matter.** Alias every computed column exactly as the example output shows it (`AS fraction`).
+- **The schema is a table of Column Name and Type**, with a line saying which column is the primary key. The key tells you the grain: one row per that key.
+- **Read the example output before writing anything.** It answers most questions about NULLs, ties and rounding.
+- **No visible sample tables when you submit:** LeetCode runs hidden tests. Before submitting, ask yourself the edge-case list in step 5."""),
 ]

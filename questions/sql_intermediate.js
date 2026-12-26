@@ -3270,7 +3270,7 @@ window.BANK = (window.BANK || []).concat(
       "       ROUND(AVG(r.amount), 2) AS median_amount",
       "FROM ranked r",
       "JOIN branches b ON b.branch_id = r.branch_id",
-      "WHERE r.rn IN ((r.cnt + 1) / 2, (r.cnt + 2) / 2)",
+      "WHERE r.rn IN (FLOOR((r.cnt + 1) / 2), FLOOR((r.cnt + 2) / 2))",
       "GROUP BY b.branch_id, b.branch_name, r.cnt",
       "ORDER BY median_amount DESC, b.branch_name;"
     ],
@@ -3290,7 +3290,7 @@ window.BANK = (window.BANK || []).concat(
     "walkthrough": [
       "`WHERE amount IS NOT NULL`: loan 4 (Back Bay) and loan 15 (Hartford) are dropped, so Hartford has nothing left and disappears.",
       "`ROW_NUMBER() OVER (PARTITION BY branch_id ORDER BY amount)` and `COUNT(*) OVER (PARTITION BY branch_id)`: Providence becomes 8000 (1), 8000 (2), 8000 (3), 12000 (4), 50000 (5) with cnt 5.",
-      "`WHERE r.rn IN ((r.cnt + 1) / 2, (r.cnt + 2) / 2)`: cnt 5 keeps position 3 only (8000). Cambridge has cnt 4 and keeps positions 2 and 3 (15000 and 25000). Back Bay has cnt 3 and keeps position 2 (20000). Worcester has cnt 1 and keeps position 1.",
+      "`WHERE r.rn IN (FLOOR((r.cnt + 1) / 2), FLOOR((r.cnt + 2) / 2))`: FLOOR rounds down, because in MySQL (LeetCode) 6 / 2 is 3 but 5 / 2 is 2.5. cnt 5 keeps position 3 only (8000). Cambridge has cnt 4 and keeps positions 2 and 3 (15000 and 25000). Back Bay has cnt 3 and keeps position 2 (20000). Worcester has cnt 1 and keeps position 1.",
       "`ROUND(AVG(r.amount), 2)`: Worcester 60000, Back Bay 20000, Cambridge (15000 + 25000) / 2 = 20000, Providence 8000.",
       "`ORDER BY median_amount DESC, b.branch_name`: Back Bay and Cambridge tie at 20000, so Back Bay comes first."
     ],

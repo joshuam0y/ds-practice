@@ -1032,6 +1032,7 @@
   // Sunday data lesson outside the weekly rotation
   const EXTRA_DATA = ['sql', 'ds_numpy']
   const SQL50 = 'https://leetcode.com/studyplan/top-sql-50/'
+  const SQL50_START = '2027-01-11'
   const SCHOOL_START = '2027-01-13'
   // The plan starts on Thu, Dec 24, so those four days run the first four days of a normal week
   const SPECIAL = { '2026-12-24': 0, '2026-12-25': 1, '2026-12-26': 2, '2026-12-27': 6 }
@@ -1056,7 +1057,10 @@
     if (k < '2026-12-24') return []
     const { tname, data, role } = w
     const L = `#/learn/${w.topic}`, P = `#/problems?topic=${w.topic}`, school = k >= SCHOOL_START
-    const sql50 = (n, min) => T('sql', min, `LeetCode SQL 50: next ${n} problems`, SQL50, `Open SQL 50 on LeetCode (sign in) and do the next ${n} in order. After each one, read the top solution and note any new function (window functions, CASE WHEN, date math). Stuck on a concept? The SQL lesson is under Learn > Data Science.`)
+    // SQL order: site first (lesson, playgrounds, site problems) until LeetCode starts, then LeetCode SQL 50, then HackerRank
+    const sqlSite = k < SQL50_START
+    const sqlLesson = (min) => T('sql', min, 'SQL: next lesson section + its playground', '#/learn/sql', 'Pick up the SQL lesson where you stopped: read the next section with notes, then do every playground task in it (Run and check tells you exactly what is wrong). Same MySQL syntax as LeetCode works here.')
+    const sql50 = (n, min) => sqlSite ? sqlLesson(min) : T('sql', min, `LeetCode SQL 50: next ${n} problems`, SQL50, `Open SQL 50 on LeetCode (sign in) and do the next ${n} in order. After each one, read the top solution and note any new function (window functions, CASE WHEN, date math). Stuck on a concept? The SQL lesson is under Learn > Data Science.`)
     const roleLesson = (min) => T('data', min, `${role.name} (${role.who} topic): lesson`, `#/learn/${role.key}`, LESSON_HOW)
     const drill = (d, min, label) => T('data', min, label, `assessment.html#drill=${d.drill}`, 'Untimed set. Say your reasoning before you check each answer. For every miss, reread that part of the lesson and add it to your notes. Aim for 80% or better.')
     const missed = (min) => T('data', min, 'Data: retry every question you missed', 'assessment.html#missed', 'Retries every multiple choice question you have missed so far, in a new order. Read the explanation again for any you still miss.')
@@ -1068,7 +1072,7 @@
     const dataLesson = (min) => T('data', min, `${data.name}: lesson (reading only)`, `#/learn/${data.key}`, 'One section at a time, with each Write down box. Try every Your turn before showing the answer. No practice set today. Stop when time is up and continue there next time.')
     // Break: about 4 hours a day (mornings). School (from Jan 13): about 2.5 hours. Practice only.
     const easy1 = (min) => T('code', min, `${tname}: first Easy problem`, P, 'Just the first Easy problem. 20 min before a hint, then hints one at a time. Write one line: the signal that pointed to the pattern.')
-    const siteSql = (n, min) => T('sql', min, `Site SQL: ${n} problem${n > 1 ? 's' : ''}`, '#/problems?topic=sql', 'SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.')
+    const siteSql = (n, min) => !sqlSite ? T('sql', min, `LeetCode SQL 50: next ${n + 1} problems`, SQL50, `Open SQL 50 on LeetCode (sign in) and do the next ${n + 1} in order. Finished all 50? Do HackerRank's SQL track (Aggregation, Basic Join, Advanced Join) instead.`) : T('sql', min, `Site SQL: ${n} problem${n > 1 ? 's' : ''}`, '#/problems?topic=sql', 'SQL problems on this site. Run checks your query against the sample tables and shows what is wrong. Stuck on a concept? Read the SQL lesson under Learn > Data Science.')
     const prevNew = (n, min) => T('code', min, `${w.pname}: ${n} new problem${n > 1 ? 's' : ''} (keeps last week's pattern fresh)`, `#/problems?topic=${w.prev}`, 'Pick problems you have NOT done yet, next unsolved first. Name the pattern out loud before you code. 25 min before a hint.')
     const wsTopic = TOPIC[w.ws], wsName = wsTopic?.name || w.ws, wsHasProbs = (wsTopic?.order || wsTopic?.problems || []).length > 0
     const workshop = (min) => T('code', min, `Coding workshop: ${wsName}`, `#/learn/${w.ws}`, 'A new skill for online assessments (CodeSignal, LeetCode, HackerRank). Read it one section at a time with notes, do every Your turn and the Quick check, and run every code example yourself.')

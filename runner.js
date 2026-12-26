@@ -240,8 +240,54 @@ const Runner = (() => {
     return (n > 0 ? parts.slice(0, n) : parts.slice(n)).join(String(delim))
   }
 
-  // MySQL habits on SQLite: YEAR(), MONTH(), DAY(), DATE_FORMAT(), DATEDIFF() and SUBSTRING_INDEX()
+  const pad2 = (n) => String(n).padStart(2, '0')
+  const isoDate = (y, mo, d) => `${y}-${pad2(mo)}-${pad2(d)}`
+  // MySQL DATE_ADD / DATE_SUB on a 'YYYY-MM-DD[ hh:mm:ss]' value; month and year math clamps the day like MySQL
+  function dateAdd(value, n, unit, sign) {
+    const t = parseDate(value)
+    if (!t || n === null || n === undefined) return null
+    const k = Number(n) * sign
+    const u = String(unit).toUpperCase()
+    let { y, mo, d, h, mi, s } = t
+    if (u === 'YEAR' || u === 'MONTH' || u === 'QUARTER') {
+      const months = u === 'YEAR' ? 12 * k : u === 'QUARTER' ? 3 * k : k
+      const total = y * 12 + (mo - 1) + months
+      y = Math.floor(total / 12); mo = (total % 12 + 12) % 12 + 1
+      d = Math.min(d, new Date(Date.UTC(y, mo, 0)).getUTCDate())
+    } else {
+      const ms = { WEEK: 7 * 864e5, DAY: 864e5, HOUR: 36e5, MINUTE: 6e4, SECOND: 1e3 }[u]
+      if (!ms) return null
+      const x = new Date(Date.UTC(y, mo - 1, d, h, mi, s) + k * ms)
+      ;[y, mo, d, h, mi, s] = [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate(), x.getUTCHours(), x.getUTCMinutes(), x.getUTCSeconds()]
+    }
+    const hasTime = /\d[ T]\d/.test(String(value)) || !['YEAR', 'QUARTER', 'MONTH', 'WEEK', 'DAY'].includes(u)
+    return isoDate(y, mo, d) + (hasTime ? ` ${pad2(h)}:${pad2(mi)}:${pad2(s)}` : '')
+  }
+
+  // MySQL habits on SQLite: date functions, IF, LEFT/RIGHT, REGEXP, CHAR_LENGTH and more (see mysqlCompat below)
   function addMysqlFunctions(db) {
+    db.create_function('MYSQL_DATE_ADD', (v, n, u) => dateAdd(v, n, u, 1))
+    db.create_function('MYSQL_DATE_SUB', (v, n, u) => dateAdd(v, n, u, -1))
+    db.create_function('MYSQL_LEFT', (s, n) => (s === null || n === null ? null : String(s).slice(0, Math.max(0, n))))
+    db.create_function('MYSQL_RIGHT', (s, n) => (s === null || n === null ? null : n <= 0 ? '' : String(s).slice(-n)))
+    // MySQL REGEXP is case-insensitive for normal text columns
+    db.create_function('regexp', (pattern, s) => (pattern === null || s === null ? null : new RegExp(pattern, 'i').test(String(s)) ? 1 : 0))
+    db.create_function('CHAR_LENGTH', (s) => (s === null ? null : [...String(s)].length))
+    db.create_function('CURDATE', () => { const x = new Date(); return isoDate(x.getFullYear(), x.getMonth() + 1, x.getDate()) })
+    db.create_function('DAYNAME', (v) => { const t = parseDate(v); return t ? DAYS[new Date(Date.UTC(t.y, t.mo - 1, t.d)).getUTCDay()] : null })
+    db.create_function('MONTHNAME', (v) => { const t = parseDate(v); return t ? MONTHS[t.mo - 1] : null })
+    db.create_function('DAYOFWEEK', (v) => { const t = parseDate(v); return t ? new Date(Date.UTC(t.y, t.mo - 1, t.d)).getUTCDay() + 1 : null })
+    db.create_function('WEEKDAY', (v) => { const t = parseDate(v); return t ? (new Date(Date.UTC(t.y, t.mo - 1, t.d)).getUTCDay() + 6) % 7 : null })
+    db.create_function('LAST_DAY', (v) => { const t = parseDate(v); return t ? isoDate(t.y, t.mo, new Date(Date.UTC(t.y, t.mo, 0)).getUTCDate()) : null })
+    db.create_aggregate('mysql_gc_distinct', {
+      init: () => ({ seen: new Set(), items: [], sep: ',' }),
+      step: (st, v, sep) => { if (sep !== null && sep !== undefined) st.sep = String(sep); if (v !== null && !st.seen.has(String(v))) { st.seen.add(String(v)); st.items.push(String(v)) } return st },
+      finalize: (st) => (st.items.length ? st.items.join(st.sep) : null),
+    })
+    db.create_function('FLOOR', (x) => (x === null ? null : Math.floor(x)))
+    db.create_function('CEIL', (x) => (x === null ? null : Math.ceil(x)))
+    db.create_function('CEILING', (x) => (x === null ? null : Math.ceil(x)))
+    db.create_function('TRUNCATE', (x, dgt) => (x === null ? null : Math.trunc(x * 10 ** dgt) / 10 ** dgt))
     db.create_function('YEAR', (v) => parseDate(v)?.y ?? null)
     db.create_function('MONTH', (v) => parseDate(v)?.mo ?? null)
     db.create_function('DAY', (v) => parseDate(v)?.d ?? null)
@@ -278,6 +324,9 @@ const Runner = (() => {
     const expr = orderAt >= 0 ? body.slice(0, orderAt) : body
     const order = orderAt >= 0 ? body.slice(orderAt) : ''
     if (sepAt < 0 && (!order || topLevel(expr, ',') >= 0)) return body
+    // SQLite allows DISTINCT only with a single argument, so DISTINCT + separator uses our own aggregate
+    const dm = expr.trim().match(/^distinct\s+([\s\S]+)$/i)
+    if (dm) return { distinct: true, body: `${dm[1].trim()}, ${sep}` + (order ? ` ${order.trim()}` : '') }
     return `${expr.trim()}, ${sep}` + (order ? ` ${order.trim()}` : '')
   }
   function mysqlGroupConcat(sql) {
@@ -296,16 +345,53 @@ const Runner = (() => {
         else if (ch === ')') depth--
         k++
       }
-      out.push(sql.slice(i, j) + 'group_concat(' + rewriteGcBody(sql.slice(j + 'group_concat('.length, k - 1)) + ')')
+      const rw = rewriteGcBody(sql.slice(j + 'group_concat('.length, k - 1))
+      out.push(sql.slice(i, j) + (typeof rw === 'string' ? `group_concat(${rw})` : `mysql_gc_distinct(${rw.body})`))
       i = k
     }
+  }
+
+  // Rewrites MySQL-only syntax into SQLite so LeetCode (MySQL) habits work here. Only code is touched:
+  // text inside quotes and comments is left alone.
+  //  - a / b is real division in MySQL (2 / 3 = 0.6667) but integer division in SQLite (0), so / becomes * 1.0 /
+  //  - a DIV b is MySQL integer division; IF(c, a, b) -> IIF; LEFT( / RIGHT( -> functions (they are keywords here)
+  //  - DATE_ADD(d, INTERVAL n DAY) / DATE_SUB(...) -> MYSQL_DATE_ADD(d, n, 'DAY')
+  function mysqlCompat(sql) {
+    const parts = []
+    let i = 0, code = ''
+    const flush = () => { if (code) { parts.push({ code: true, text: code }); code = '' } }
+    while (i < sql.length) {
+      const ch = sql[i], two = sql.slice(i, i + 2)
+      let j = -1
+      if (ch === "'" || ch === '"' || ch === '`') {
+        j = i + 1
+        while (j < sql.length && !(sql[j] === ch && sql[j + 1] !== ch)) j += sql[j] === ch ? 2 : 1
+        j++
+      } else if (two === '--' || ch === '#') { j = sql.indexOf('\n', i); if (j < 0) j = sql.length }
+      else if (two === '/*') { j = sql.indexOf('*/', i + 2); j = j < 0 ? sql.length : j + 2 }
+      if (j > i) { flush(); parts.push({ code: false, text: (ch === '#' ? '--' + sql.slice(i + 1, j) : sql.slice(i, j)) }); i = j }
+      else { code += ch; i++ }
+    }
+    flush()
+    const UNITS = 'MICROSECOND|SECOND|MINUTE|HOUR|DAY|WEEK|MONTH|QUARTER|YEAR'
+    return parts.map((p) => !p.code ? p.text : p.text
+      .replace(/\//g, ' * 1.0 / ')
+      .replace(/\bDIV\b/gi, '/')
+      .replace(/\bIF\s*\(/gi, 'IIF(')
+      .replace(/\bLEFT\s*\(/gi, 'MYSQL_LEFT(')
+      .replace(/\bRIGHT\s*\(/gi, 'MYSQL_RIGHT(')
+      .replace(/\b(DATE_ADD|DATE_SUB|ADDDATE|SUBDATE)\s*\(/gi, (m, f) => (/SUB/i.test(f) ? 'MYSQL_DATE_SUB(' : 'MYSQL_DATE_ADD('))
+      .replace(new RegExp(`\\bINTERVAL\\s+(.+?)\\s+(${UNITS})\\b`, 'gi'), (m, n, u) => `${n}, '${u.toUpperCase()}'`)
+      .replace(/\bNOW\s*\(\s*\)/gi, "datetime('now')")
+    ).join('')
   }
 
   function buildDb(SQL, question) {
     const db = new SQL.Database()
     addMysqlFunctions(db)
     for (const table of question.tables) {
-      db.run(`CREATE TABLE ${table.name} (${table.columns.map(([name, type]) => `${name} ${type}`).join(', ')})`)
+      // Text columns compare and sort case-insensitively, like MySQL's default collation on LeetCode
+      db.run(`CREATE TABLE ${table.name} (${table.columns.map(([name, type]) => `${name} ${type}${/char|text|clob|enum/i.test(type) ? ' COLLATE NOCASE' : ''}`).join(', ')})`)
       const insert = db.prepare(`INSERT INTO ${table.name} VALUES (${table.columns.map(() => '?').join(', ')})`)
       for (const row of table.rows) insert.run(row)
       insert.free()
@@ -317,7 +403,7 @@ const Runner = (() => {
   function runOn(SQL, question, sql) {
     const db = buildDb(SQL, question)
     try {
-      const results = db.exec(mysqlGroupConcat(sql))
+      const results = db.exec(mysqlCompat(mysqlGroupConcat(sql)))
       const last = results[results.length - 1]
       return last ? { columns: last.columns, rows: last.values } : { columns: [], rows: [] }
     } finally {
@@ -474,5 +560,5 @@ const Runner = (() => {
 
   const pythonState = () => (!worker ? 'idle' : 'started')
 
-  return { loadSql, runSql, expectedSql, warmPython, runPython, runCustom, pythonState, compare, dateFormat }
+  return { loadSql, runSql, expectedSql, warmPython, runPython, runCustom, pythonState, compare, dateFormat, mysqlCompat }
 })()
