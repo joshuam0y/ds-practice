@@ -123,7 +123,7 @@ How to help:
     const chips = (ctx.problem ? CHIPS : PAGE_CHIPS).map(([label, q]) => `<button class="tutor-chip" data-q="${esc(q)}">${esc(label)}</button>`).join('')
     const msgs = h.length ? h.map((m) => `<div class="tutor-msg ${m.role}">${m.role === 'user' ? esc(m.text) : md(m.text)}</div>`).join('')
       : `<p class="muted small">Ask anything about ${ctx.problem ? 'this problem, your code, or an error' : 'this page'}. ${ctx.problem ? 'It sees the problem, your code, any lines you select, and the last Run result.' : ''}</p>`
-    return `<div class="tutor-msgs" id="tutor-msgs">${msgs}${state.busy ? '<div class="tutor-msg model" id="tutor-live"><span class="spinner"></span></div>' : ''}</div>
+    return `<div class="tutor-msgs" id="tutor-msgs">${msgs}${state.busy ? '<div class="tutor-msg model" id="tutor-live"><span class="tutor-typing">Typing<span>.</span><span>.</span><span>.</span></span></div>' : ''}</div>
       <div class="tutor-chips">${chips}</div>
       <form class="tutor-input" id="tutor-form"><textarea id="tutor-q" rows="2" placeholder="Ask a question (Enter sends, Shift+Enter for a new line)"></textarea>
         ${state.busy ? '<button type="button" class="btn" id="tutor-stop">Stop</button>' : '<button class="btn btn-primary" type="submit">Send</button>'}</form>`
