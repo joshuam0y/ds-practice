@@ -1124,8 +1124,10 @@
       [p2 ? med(70) : one(70, '1 new problem'), roleLesson(60), siteSql(1, 25)],
       [p2 ? med(75) : one(75, '1 new problem'), sql50(3, 45), drill(role, 30, `${role.name}: practice set`)],
       [p2 ? med(60) : med(60, 'first Medium'), drill(data, 30, `${data.name}: practice set 2`), siteSql(2, 45)],
-      [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.'), sql50(2, 30)],
-      [workshop(75), wsProbs(45), extraLesson(30)],
+      // School weekends are long days (Dec 27, Josh: about 6 hours on weekends during the school year)
+      [T('mock', 45, 'Timed coding mock', '#/mock', 'Timer on, no hints.'), T('mock', 75, `Timed assessment: ${role.who}`, `assessment.html#role=${role.role}`, 'Full timed test; read every explanation after.'),
+        p2 ? med(75) : one(75, '1 new problem'), sql50(4, 45), drill(data, 45, `${data.name}: practice set 3`), prevNew(1, 35)],
+      [workshop(90), wsProbs(75), extraLesson(45), med(75), sql50(3, 45)],
     ]
     const idx = SPECIAL[k] ?? (date.getDay() + 6) % 7
     // One-off changes. Dec 24: Josh did the arrays lesson but not the Statistics lesson, so it moves to Dec 25
@@ -1135,6 +1137,10 @@
       '2026-12-25': () => [P2(60), dataLesson(60), T('code', 30, `${tname}: first Easy problem`, P, 'Just the first Easy problem, if there is time. If not, it moves to tomorrow.')],
       // Dec 26 also takes the Statistics practice set moved from Dec 25
       '2026-12-26': () => [breakDays[2][0], roleLesson(75), drill(data, 50, `${data.name}: practice set`), sql50(3, 45)],
+      // Dec 27: Josh finished only section 1 of the ML lesson on Dec 26. Catch up before the Jan 14 ML practice set:
+      // sections 2-4 on Jan 2 (extra block), sections 5-7 in the Jan 13 lesson block.
+      '2027-01-02': () => [...breakDays[5], T('data', 60, 'Machine learning: lesson sections 2-4 (catch-up)', '#/learn/ds_ml', 'Sections 2 (overfitting), 3 (models) and 4 (metrics), one at a time with notes. Do each Your turn and the labs. Sections 5-7 are on Jan 13.')],
+      '2027-01-13': () => schoolDays[2].map((t) => (t.href === `#/learn/${role.key}` ? { ...t, text: 'Machine learning (data scientist topic): lesson sections 5-7', how: 'Sections 5 (data leakage), 6 (preprocessing) and 7 (regression), with notes. The ML practice set is tomorrow.' } : t)),
       // Dec 27: Josh asked for 20 min on problem 73, at the end of the day
       '2026-12-27': () => [...breakDays[6], T('code', 20, 'Finish problem 73: Same Letters, Different Order', '#/p/same-letter-mix', 'Pick up where you left off on problem 73. Stuck? Ask the AI tutor or open the next hint.')],
     }
