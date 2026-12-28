@@ -1073,7 +1073,20 @@
   }
   const LESSON_HOW = 'Read one section at a time and do each Write down box. Try every Your turn before showing the answer, then the Quick check. The practice set is on a later day. Stop when time is up and continue there next time.'
   const T = (kind, min, text, href, how) => ({ kind, min, text, href, how })
+  // Dec 27: Josh skipped Dec 27, so Dec 27 to Jan 1 each move back one day (Dec 28 to Jan 2). The slip is absorbed
+  // by the Jan 2 timed-mock day (mocks repeat every Saturday); its ML catch-up block moves to Sun Jan 3.
+  // This keeps the school-year weeks (from Jan 13) lined up.
   function dayTasks(date, w) {
+    const k = iso(date)
+    if (k === '2026-12-27') return []
+    if (k >= '2026-12-28' && k <= '2027-01-02') {
+      const prev = new Date(date); prev.setDate(prev.getDate() - 1)
+      return baseTasks(prev, weekInfo(mondayOf(prev)))
+    }
+    if (k === '2027-01-03') return [...baseTasks(date, w), T('data', 60, 'Machine learning: lesson sections 2-4 (catch-up)', '#/learn/ds_ml', 'Sections 2 (overfitting), 3 (models) and 4 (metrics), one at a time with notes. Do each Your turn and the labs. Sections 5-7 are on Jan 13.')]
+    return baseTasks(date, w)
+  }
+  function baseTasks(date, w) {
     const k = iso(date)
     if (k < '2026-12-24') return []
     const { tname, data, role } = w
