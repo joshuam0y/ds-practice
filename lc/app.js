@@ -118,7 +118,7 @@
       <div class="top-right"><button class="btn btn-sm ask-ai" id="ask-ai" title="Ask the AI tutor about this page (Cmd/Ctrl + I)">Ask AI</button><span class="solved-pill" title="Problems solved">${solved} / ${PROBLEMS.length} solved</span>
         <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">${theme() === 'dark' ? '&#9788;' : '&#9790;'}</button></div>
     </header>
-    <main class="${opts.full ? 'full' : 'page'}">${body}</main>`
+    <main class="${opts.full ? 'full' : 'page'}">${body}</main>${opts.full ? '' : '<p class="made-by">Made by <a href="https://joshuamoy.com/">Joshua Moy</a></p>'}`
     app.querySelector('#theme').addEventListener('click', () => { toggleTheme(); route() })
   }
 

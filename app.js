@@ -694,7 +694,7 @@ function renderStart() {
       ${body}
     </main>
     <footer class="site-foot">
-      <div class="foot-made">Made by <strong>Joshua Moy</strong> · <a href="https://www.linkedin.com/in/joshuam0y" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/joshuam0y" target="_blank" rel="noopener">GitHub</a></div>
+      <div class="foot-made">Made by <strong><a href="https://joshuamoy.com/" target="_blank" rel="noopener">Joshua Moy</a></strong> · <a href="https://www.linkedin.com/in/joshuam0y" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/joshuam0y" target="_blank" rel="noopener">GitHub</a></div>
       <p class="foot-bio">Joshua is a data science student at Northeastern University who builds data tools: practice sites like this one, hourly data pipelines, sports models that grade their own picks in public, and interactive maps and dashboards. He built this site to prepare for data science, analyst and engineering interviews.</p>
       <p class="foot-note">Practice questions are original, written to match the topics these assessments cover. For practice only.</p>
     </footer>`
