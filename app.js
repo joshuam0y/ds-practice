@@ -48,7 +48,7 @@ const SKILL = new Proxy({}, { get: (_, k) => SKILL_TESTS.find((t) => t.key === k
 const durationOf = (a) => a?.durationMs ?? DURATION_MS
 const CODE_POINTS = 5
 const MCQ_POINTS = 1
-const KEYS = { attempt: 'dsp.attempt', seen: 'dsp.seen', history: 'dsp.history', theme: 'dsp.theme', level: 'dsp.level', homeTab: 'dsp.homeTab', subject: 'dsp.subject' }
+const KEYS = { attempt: 'dsp.attempt', parked: 'dsp.parked', seen: 'dsp.seen', history: 'dsp.history', theme: 'dsp.theme', level: 'dsp.level', homeTab: 'dsp.homeTab', subject: 'dsp.subject' }
 const level = () => load(KEYS.level, null)
 const HISTORY_LIMIT = 30
 
@@ -690,6 +690,7 @@ function renderStart() {
     <header class="topbar"><div class="brand">DS <span>Practice</span> <small>· Data interview practice</small></div><div class="spacer"></div>${themeButton()}</header>
     <main class="page">
       <nav class="home-tabs" role="tablist" aria-label="Home">${HOME_TABS.map(([k, label]) => `<button role="tab" class="home-tab${tab === k ? ' on' : ''}" aria-selected="${tab === k}" data-home-tab="${k}">${label}${k === 'progress' && past.length ? ` <span class="badge">${past.length}</span>` : ''}</button>`).join('')}</nav>
+      ${tab === 'progress' ? '' : parkedHtml()}
       ${featured}
       ${body}
     </main>
@@ -709,6 +710,7 @@ function renderStart() {
     save(KEYS.level, b.dataset.level === 'Any' ? null : b.dataset.level)
     renderStart()
   }))
+  app.querySelectorAll('[data-parked]').forEach((b) => b.addEventListener('click', () => unpark(b.dataset.parked)))
   app.querySelectorAll('[data-featured]').forEach((b) => b.addEventListener('click', () => startFeatured(b.dataset.featured, b.dataset.timed === '1')))
   $('#start')?.addEventListener('click', () => startAttempt('test'))
   $('#missed')?.addEventListener('click', () => startAttempt('missed'))
@@ -1522,33 +1524,88 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Start ----------
 
+// Unfinished sets that were set aside because a link asked for a different one. They wait on the start page.
+const PARKED_LIMIT = 8
+const usable = (a) => Boolean(a && !a.submittedAt && a.questionIds?.length && a.questionIds.every((id) => QUESTIONS.has(id)))
+const parked = () => load(KEYS.parked, []).filter((a) => { registerExtras(a); return usable(a) })
+
+function openSaved(a) {
+  state.attempt = a
+  a.selfMarks ??= {}
+  state.index = Number.isInteger(a.index) ? Math.min(Math.max(a.index, 0), a.questionIds.length - 1) : 0
+  state.runs = {}
+  state.view = 'test'
+  warmUp()
+}
+
+// Set the open attempt aside. Its clock stops, and a set with no answers yet has nothing worth keeping.
+function park() {
+  const a = state.attempt
+  if (!a || a.submittedAt) return
+  if (Object.keys(a.answers || {}).length) {
+    if (isTimed(a) && !a.pausedAt) a.pausedAt = Date.now()
+    save(KEYS.parked, [a, ...parked().filter((x) => x.id !== a.id)].slice(0, PARKED_LIMIT))
+  }
+  save(KEYS.attempt, null)
+  state.attempt = null
+}
+
+function unpark(id) {
+  const list = parked()
+  const a = list.find((x) => x.id === id)
+  if (!a) return
+  save(KEYS.parked, list.filter((x) => x.id !== id))
+  openSaved(a)
+  if (a.pausedAt) {
+    a.pausedTotal = (a.pausedTotal || 0) + (Date.now() - a.pausedAt)
+    delete a.pausedAt
+  }
+  saveAttempt()
+  render()
+}
+
+function parkedHtml() {
+  const list = parked()
+  if (!list.length) return ''
+  return `<section class="card"><h2>Finish what you started</h2>
+      <p class="lede">These sets were put aside when you opened a different one. Your answers are saved.</p>
+      <div class="mode-row">${list.map((a) => `<button class="mode" data-parked="${esc(a.id)}"><span class="mode-title">${esc(attemptLabel(a))}</span>
+        <span class="mode-sub">${Object.keys(a.answers).length} of ${a.questionIds.length} answered · ${new Date(a.startedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></button>`).join('')}</div>
+    </section>`
+}
+
+// Deep links from the lessons and the weekly plan: assessment.html#drill=stats, #skill=ab, #role=role-ml, #missed
+// The link always wins. An unfinished set of the same kind carries on; an unfinished set of another kind is put aside.
+function openLink() {
+  const link = location.hash.match(/^#(drill|skill|role|missed)(?:=([\w-]+))?$/)
+  if (!link || state.grading) return false
+  window.history.replaceState(null, '', location.pathname + location.search)
+  const [, mode, key] = link
+  const section = mode === 'missed' ? null : key
+  const same = (a) => a.mode === mode && (a.section ?? null) === section
+  const open = state.attempt && !state.attempt.submittedAt
+  if (open && same(state.attempt)) return false
+  const waiting = parked().find(same)
+  const valid = mode === 'missed' ? missedIds().length > 0 : mode === 'drill' ? !!SECTION[key] : !!SKILL[key]
+  if (!waiting && !valid) return false
+  if (open) park()
+  if (waiting) unpark(waiting.id)
+  else startAttempt(mode, section)
+  return true
+}
+
 function boot() {
   for (const a of history()) registerExtras(a)
   const saved = load(KEYS.attempt, null)
   registerExtras(saved)
-  if (saved && !saved.submittedAt && saved.questionIds?.every((id) => QUESTIONS.has(id))) {
-    state.attempt = saved
-    state.attempt.selfMarks ??= {}
-    const maxIndex = saved.questionIds.length - 1
-    state.index = Number.isInteger(saved.index) ? Math.min(Math.max(saved.index, 0), maxIndex) : 0
-    state.view = 'test'
-    warmUp()
+  if (usable(saved)) {
+    openSaved(saved)
     if (isTimed(saved) && remaining() <= 0) {
       submit(true)
       return
     }
   }
-  // Deep links from the lessons and the weekly plan: assessment.html#drill=stats, #skill=ab, #role=role-ml, #missed
-  const link = location.hash.match(/^#(drill|skill|role|missed)(?:=([\w-]+))?$/)
-  if (link) {
-    window.history.replaceState(null, "", location.pathname + location.search)
-    const [, mode, key] = link
-    const valid = mode === 'missed' ? missedIds().length > 0 : mode === 'drill' ? !!SECTION[key] : !!SKILL[key]
-    if (valid && !(state.attempt && !state.attempt.submittedAt)) {
-      startAttempt(mode === 'role' ? 'role' : mode, mode === 'missed' ? null : key)
-      return
-    }
-  }
-  render()
+  if (!openLink()) render()
 }
+window.addEventListener('hashchange', openLink)
 boot()
