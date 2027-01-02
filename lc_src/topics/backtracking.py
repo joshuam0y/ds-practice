@@ -1108,8 +1108,17 @@ Tiny example: `[5]` gives two groups: `[]` and `[5]`.""",
         brute="""A non-recursive way: count from 0 to 2^n - 1 and use the bits of the counter to decide which items are in (bit i set means item i is in).
 
 ```python
-for mask in range(1 << n):
-    result.append([nums[i] for i in range(n) if mask >> i & 1])
+class Solution:
+    def all_sets(self, toppings: List[int]) -> List[List[int]]:
+        n = len(toppings)
+        result = []
+        for mask in range(1 << n):  # 0 to 2^n - 1
+            subset = []
+            for i in range(n):
+                if mask >> i & 1:  # bit i is 1, so item i is in
+                    subset.append(toppings[i])
+            result.append(subset)
+        return result
 ```
 
 This is already **optimal**: there are 2^n subsets and writing each one costs up to n, so **O(n * 2^n)** is unavoidable. We still learn backtracking here because the same template solves every harder problem in this topic, where bit tricks don't work.""",
@@ -1159,8 +1168,17 @@ Tiny example: n = 3, k = 3 has just one group: [1, 2, 3].""",
         brute="""Generate every subset of 1..n (2^n of them) and keep those of size k:
 
 ```python
-for mask in range(1 << n):
-    if bin(mask).count("1") == k: ...
+class Solution:
+    def study_groups(self, n: int, k: int) -> List[List[int]]:
+        result = []
+        for mask in range(1 << n):  # every subset of 1..n
+            if bin(mask).count("1") == k:  # keep only the ones with k members
+                group = []
+                for i in range(n):
+                    if mask >> i & 1:
+                        group.append(i + 1)
+                result.append(group)
+        return result
 ```
 
 That always costs 2^n (4096 for n = 12) even when the answer is small, like k = 1 with only 12 groups. Python's `itertools.combinations(range(1, n + 1), k)` does it directly, but an interviewer will want you to write it.""",
@@ -1208,7 +1226,18 @@ The words "every way to choose k" are the hint for combinations backtracking wit
         restate="""Return every possible ordering (arrangement) of a list of different numbers. Here order matters: [1, 2] and [2, 1] are both answers.
 
 Tiny example: `[7, -7]` gives `[7, -7]` and `[-7, 7]`.""",
-        brute="""`itertools.permutations(teams)` produces them directly. Writing it yourself is the exercise. There are n! orderings (5040 for n = 7), and each takes n steps to write out, so **O(n * n!)** is unavoidable: any correct solution is this slow because the output itself is that big.""",
+        brute="""`itertools.permutations(teams)` produces them directly. Writing it yourself is the exercise. There are n! orderings (5040 for n = 7), and each takes n steps to write out, so **O(n * n!)** is unavoidable: any correct solution is this slow because the output itself is that big.
+
+In code:
+
+```python
+class Solution:
+    def all_orders(self, teams: List[int]) -> List[List[int]]:
+        result = []
+        for order in permutations(teams):
+            result.append(list(order))  # permutations gives tuples
+        return result
+```""",
         insight=""""Every order" means **permutations**. The template changes in one way: at each position **any unused element** can go next, including ones that appear earlier in the input. So we drop the start index and keep a **used** marker instead.
 
 Choose = mark used and append; explore = fill the next position; un-choose = pop and unmark. Both pieces of state must be undone.""",
@@ -1251,7 +1280,23 @@ Choose = mark used and append; explore = fill the next position; un-choose = pop
         restate="""Each phone key 2 to 9 has 3 or 4 letters. Given the keys pressed, list every string you could spell by picking one letter per key, in order.
 
 Tiny example: "7" gives "p", "q", "r", "s".""",
-        brute="""`itertools.product` of the letter groups does it in one line. Any correct method must produce up to 4^n strings of length n, so **O(n * 4^n)** is the best possible; with n at most 4 that is at most 256 strings. The point is to build the product yourself with backtracking.""",
+        brute="""`itertools.product` of the letter groups does it in one line. Any correct method must produce up to 4^n strings of length n, so **O(n * 4^n)** is the best possible; with n at most 4 that is at most 256 strings. The point is to build the product yourself with backtracking.
+
+In code:
+
+```python
+class Solution:
+    def keypad_codes(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+        keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+        groups = [keys[d] for d in digits]
+        result = []
+        for combo in product(*groups):  # one letter from each group
+            result.append("".join(combo))
+        return result
+```""",
         insight="""Each digit is **one level** of the decision tree, and each letter on that key is **one branch**. The recursion parameter is the index of the digit you are filling. When the index reaches the end, the path is a full string.
 
 Note the difference from subsets: here every answer has exactly one choice per level, so we save only at the bottom.""",
@@ -1291,7 +1336,21 @@ Note the difference from subsets: here every answer has exactly one choice per l
         restate="""Some distinct prices; you may buy each as many times as you like. List every different multiset (collection where order doesn't matter but repeats do) that totals exactly the budget.
 
 Tiny example: prices [3, 5], budget 11: only 3 + 3 + 5.""",
-        brute="""Try every multiset size from 1 up to budget / smallest price, and every multiset of that size with `combinations_with_replacement`, keeping those with the right sum. That explores many hopeless multisets (like ones whose first few items already exceed the budget) because it never stops early.""",
+        brute="""Try every multiset size from 1 up to budget / smallest price, and every multiset of that size with `combinations_with_replacement`, keeping those with the right sum. That explores many hopeless multisets (like ones whose first few items already exceed the budget) because it never stops early.
+
+In code:
+
+```python
+class Solution:
+    def budget_bundles(self, prices: List[int], budget: int) -> List[List[int]]:
+        result = []
+        most = budget // min(prices)  # the most items we could ever buy
+        for size in range(1, most + 1):
+            for combo in itertools.combinations_with_replacement(sorted(prices), size):
+                if sum(combo) == budget:
+                    result.append(list(combo))
+        return result
+```""",
         insight="""Same as subsets with two changes:
 1. **Reuse allowed**: recurse with `i`, not `i + 1`, so the same price can be chosen again. Still never go back to an earlier index, or you would build [3, 2, 2] as a copy of [2, 2, 3].
 2. **Pruning by sorting**: carry `remain` (budget left). If the prices are sorted and `prices[i] > remain`, every later price is too big too, so `break` out of the whole loop.
@@ -1339,7 +1398,23 @@ Answer: `[[2, 2, 3], [7]]`.""",
         restate="""Like listing every subset, but the input has repeated values, and two bags with the same values (same counts) count as the same bag. List each distinct bag once.
 
 Tiny example: `[3, 3, 3]` gives `[]`, `[3]`, `[3, 3]`, `[3, 3, 3]`.""",
-        brute="""Generate all 2^n subsets, sort each, and put them in a set of tuples to remove duplicates. It works but wastes time building duplicates (for `[3, 3, 3]` it builds 8 subsets to keep 4) and needs extra memory for the set.""",
+        brute="""Generate all 2^n subsets, sort each, and put them in a set of tuples to remove duplicates. It works but wastes time building duplicates (for `[3, 3, 3]` it builds 8 subsets to keep 4) and needs extra memory for the set.
+
+In code:
+
+```python
+class Solution:
+    def distinct_bags(self, snacks: List[int]) -> List[List[int]]:
+        n = len(snacks)
+        seen = set()
+        for mask in range(1 << n):  # every subset
+            subset = []
+            for i in range(n):
+                if mask >> i & 1:
+                    subset.append(snacks[i])
+            seen.add(tuple(sorted(subset)))  # sorted, so repeats look identical
+        return [list(t) for t in seen]
+```""",
         insight="""Duplicates come from one place: at the **same level** of the decision tree, picking the first `2` and picking the second `2` start identical branches. So:
 1. **Sort** so equal values sit side by side.
 2. In the loop, skip `nums[i]` when `i > start and nums[i] == nums[i - 1]`: that value was already tried at this level.
@@ -1378,7 +1453,24 @@ Result: `[], [1], [1,2], [1,2,2], [2], [2,2]`.""",
         restate="""Gift card values (some repeated). List every distinct collection of cards that adds up exactly to the bill, using each physical card at most once.
 
 Tiny example: cards [2, 5, 2, 1, 2], bill 5: [1, 2, 2] and [5].""",
-        brute="""Try all 2^n subsets of cards (n up to 30, so about 10^9 subsets), keep those summing to the bill, and dedupe with a set. Far too slow at n = 30.""",
+        brute="""Try all 2^n subsets of cards (n up to 30, so about 10^9 subsets), keep those summing to the bill, and dedupe with a set. Far too slow at n = 30.
+
+In code:
+
+```python
+class Solution:
+    def cover_bill(self, cards: List[int], bill: int) -> List[List[int]]:
+        n = len(cards)
+        seen = set()
+        for mask in range(1 << n):  # every subset
+            subset = []
+            for i in range(n):
+                if mask >> i & 1:
+                    subset.append(cards[i])
+            if sum(subset) == bill:
+                seen.add(tuple(sorted(subset)))  # sorted, so repeats look identical
+        return [list(t) for t in seen]
+```""",
         insight="""Combine three tools from the lesson:
 1. **Each card once**: recurse with `i + 1`.
 2. **Skip duplicates at the same level**: sort, then `if i > start and cards[i] == cards[i - 1]: continue`.
@@ -1427,7 +1519,31 @@ Answer: `[[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]`.""",
         restate="""A grid of letters. Can you spell the target word by starting on some cell and stepping up, down, left or right for each next letter, never reusing a cell?
 
 Tiny example: grid [[A, B], [C, D]], word "ABA": after A and B, the only A is already used, so False.""",
-        brute="""Generate every path of length len(word) from every cell and compare its letters to the word. From each cell a path has up to 4 directions at each step, so roughly rows * cols * 4^L paths. Without stopping early on a wrong letter, almost all of that work is wasted.""",
+        brute="""Generate every path of length len(word) from every cell and compare its letters to the word. From each cell a path has up to 4 directions at each step, so roughly rows * cols * 4^L paths. Without stopping early on a wrong letter, almost all of that work is wasted.
+
+In code:
+
+```python
+class Solution:
+    def can_trace(self, board: List[List[str]], target: str) -> bool:
+        rows, cols = len(board), len(board[0])
+
+        def walk(r, c, path):  # try every path of the right length, with no early stop
+            if r < 0 or r >= rows or c < 0 or c >= cols or (r, c) in path:
+                return False
+            path = path + [(r, c)]
+            if len(path) == len(target):  # only now look at the letters
+                letters = "".join(board[a][b] for a, b in path)
+                return letters == target
+            return (walk(r + 1, c, path) or walk(r - 1, c, path) or
+                    walk(r, c + 1, path) or walk(r, c - 1, path))
+
+        for r in range(rows):
+            for c in range(cols):
+                if walk(r, c, []):
+                    return True
+        return False
+```""",
         insight="""This is backtracking on a grid (also called DFS, depth-first search). The choice at each step is "which neighbor holds the next letter".
 - **Prune** the moment a cell is off the board, already used, or the wrong letter.
 - **Choose** = mark the cell used (overwrite with '#'), **explore** the 4 neighbors for the next letter, **un-choose** = restore the letter.
@@ -1478,7 +1594,27 @@ True bubbles up through the `or`, each cell is restored on the way out, and `can
         restate="""Cut a string into consecutive pieces so that every piece reads the same forwards and backwards. List every way to do it.
 
 Tiny example: "abc" can only be cut into single letters: [a, b, c].""",
-        brute="""A string of length n has n - 1 gaps, and each gap is cut or not: 2^(n-1) ways. Check each way's pieces. With n = 12 that is 2048 splits, fine, but it builds many splits whose first piece already fails. Backtracking checks the first piece before going further.""",
+        brute="""A string of length n has n - 1 gaps, and each gap is cut or not: 2^(n-1) ways. Check each way's pieces. With n = 12 that is 2048 splits, fine, but it builds many splits whose first piece already fails. Backtracking checks the first piece before going further.
+
+In code:
+
+```python
+class Solution:
+    def mirror_cuts(self, s: str) -> List[List[str]]:
+        n = len(s)
+        out = []
+        for mask in range(1 << (n - 1)):  # bit i is 1 when we cut after position i
+            pieces = []
+            last = 0  # where the current piece starts
+            for i in range(n - 1):
+                if mask >> i & 1:
+                    pieces.append(s[last:i + 1])
+                    last = i + 1
+            pieces.append(s[last:])
+            if all(p == p[::-1] for p in pieces):
+                out.append(pieces)
+        return out
+```""",
         insight="""Think of the choice as "**where does the next piece end?**". From position `start`, the next piece is `s[start:end]` for each `end`. If that piece is not a palindrome, **prune** (skip it). If it is, choose it and solve the rest from `end`. When `start` reaches the end of the string, the path is a complete partition.
 
 "Every way to split/partition" with a small n is a classic backtracking signal.""",
@@ -1516,7 +1652,30 @@ Tiny example: "abc" can only be cut into single letters: [a, b, c].""",
         restate="""Place n queens on an n by n chessboard so no two share a row, a column, or a diagonal. Count how many such placements exist.
 
 Tiny example: n = 1 has 1 placement; n = 2 and n = 3 have none.""",
-        brute="""Choose n squares out of n^2 and check them: C(64, 8) is about 4.4 * 10^9 for n = 8. Even "one queen per row, any column" is n^n = 16.7 million for n = 8 and 10^10 for n = 10, mostly invalid.""",
+        brute="""Choose n squares out of n^2 and check them: C(64, 8) is about 4.4 * 10^9 for n = 8. Even "one queen per row, any column" is n^n = 16.7 million for n = 8 and 10^10 for n = 10, mostly invalid.
+
+In code:
+
+```python
+class Solution:
+    def count_layouts(self, n: int) -> int:
+        def safe(layout):  # layout[r] is the column of the queen in row r
+            for r1 in range(n):
+                for r2 in range(r1 + 1, n):
+                    if layout[r1] == layout[r2]:  # same column
+                        return False
+                    if abs(layout[r1] - layout[r2]) == r2 - r1:  # same diagonal
+                        return False
+            return True
+
+        count = 0
+        for layout in product(range(n), repeat=n):  # one queen per row, any column
+            if safe(layout):
+                count += 1
+        return count
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Two observations shrink the search:
 1. Every row has **exactly one** queen, so decide **row by row**: the choice at level r is the column for row r.
 2. A square (r, c) is attacked if its column is taken, or its diagonal is taken. All squares on one '\\' diagonal share the value `r - c`, and on one '/' diagonal they share `r + c`. Keep three **sets** for O(1) checks, and **prune** any attacked square.
@@ -1557,7 +1716,31 @@ Answer **2**.""",
         restate="""Same puzzle as counting queen layouts, but now return each layout drawn as n strings, one per row, with 'Q' for a queen and '.' for an empty square.
 
 Tiny example: n = 1 gives `[["Q"]]`.""",
-        brute="""Try every permutation of columns (one queen per row and per column, n! of them) and keep those with no shared diagonal. For n = 10 that is 3.6 million permutations, each checked in O(n). Backtracking cuts a branch the moment two queens share a diagonal, which removes most of them.""",
+        brute="""Try every permutation of columns (one queen per row and per column, n! of them) and keep those with no shared diagonal. For n = 10 that is 3.6 million permutations, each checked in O(n). Backtracking cuts a branch the moment two queens share a diagonal, which removes most of them.
+
+In code:
+
+```python
+class Solution:
+    def all_layouts(self, n: int) -> List[List[str]]:
+        def safe(columns):  # columns[r] is the column of the queen in row r
+            for r1 in range(n):
+                for r2 in range(r1 + 1, n):
+                    if abs(columns[r1] - columns[r2]) == r2 - r1:  # same diagonal
+                        return False
+            return True
+
+        out = []
+        for columns in permutations(range(n)):  # one queen per row and per column
+            if safe(columns):
+                board = []
+                for c in columns:
+                    board.append("." * c + "Q" + "." * (n - c - 1))
+                out.append(board)
+        return out
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Exactly the counting solution, plus a **path** that records which column each row's queen is in (`queen_col`). At the base case, draw the board from that path.
 
 The drawing trick: a row with its queen in column c is `"." * c + "Q" + "." * (n - c - 1)`, which is c dots, a Q, and the remaining dots.""",

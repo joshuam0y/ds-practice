@@ -1003,9 +1003,13 @@ Example in words: prices `[8, 3, 6, 2, 7, 4]`: buy at 2, sell at 7, profit 5."""
         brute="""Try every buy day with every later sell day:
 
 ```python
-for i in range(n):
-    for j in range(i + 1, n):
-        best = max(best, prices[j] - prices[i])
+class Solution:
+    def max_profit(self, prices: List[int]) -> int:
+        best = 0
+        for i in range(len(prices)):
+            for j in range(i + 1, len(prices)):
+                best = max(best, prices[j] - prices[i])
+        return best
 ```
 
 O(n^2). With n = 10^5 that is 5 * 10^9 pairs, far too slow.""",
@@ -1036,7 +1040,16 @@ Example in words: `[4, 2, 7, 1, 8, 3]` with k = 3: the blocks sum to 13, 10, 16,
         brute="""Sum every block from scratch:
 
 ```python
-max(sum(scores[i:i + k]) / k for i in range(n - k + 1))
+class Solution:
+    def best_average(self, scores: List[int], k: int) -> float:
+        n = len(scores)
+        best = -inf
+        for i in range(n - k + 1):
+            total = 0
+            for j in range(i, i + k):  # add up the whole block again
+                total += scores[j]
+            best = max(best, total / k)
+        return best
 ```
 
 Each sum costs k steps and there are about n blocks: O(n * k). With n = 10^5 and k = 5 * 10^4 that's billions of additions.""",
@@ -1066,9 +1079,16 @@ Example in words: in \"dataset\" the stretch \"aset\" has 4 different characters
         brute="""Try every start and end and check for repeats with a set:
 
 ```python
-for i in range(n):
-    for j in range(i, n):
-        if len(set(s[i:j+1])) == j - i + 1: best = max(best, j - i + 1)
+class Solution:
+    def longest_unique(self, s: str) -> int:
+        n = len(s)
+        best = 0
+        for i in range(n):
+            for j in range(i, n):
+                piece = s[i:j + 1]
+                if len(set(piece)) == len(piece):  # a set drops repeats, so equal sizes mean none
+                    best = max(best, len(piece))
+        return best
 ```
 
 About n^2 / 2 substrings, each checked in O(n): O(n^3). With n = 5 * 10^4 that's hopeless.""",
@@ -1106,11 +1126,18 @@ Example in words: target 9, loads `[2, 4, 1, 5, 3, 2]`: `[1, 5, 3]` adds to 9 us
         brute="""For each start, add trucks until you reach the target:
 
 ```python
-for i in range(n):
-    s = 0
-    for j in range(i, n):
-        s += loads[j]
-        if s >= target: best = min(best, j - i + 1); break
+class Solution:
+    def shortest_reach(self, target: int, loads: List[int]) -> int:
+        n = len(loads)
+        best = inf
+        for i in range(n):
+            s = 0
+            for j in range(i, n):
+                s += loads[j]
+                if s >= target:
+                    best = min(best, j - i + 1)
+                    break  # adding more trucks only makes it longer
+        return 0 if best == inf else best
 ```
 
 O(n^2) in the worst case: 10^10 steps for n = 10^5.""",
@@ -1143,7 +1170,15 @@ Example in words: `[3, 1, 3, 2, 2, 3, 2]`: from tree 2 to tree 6 the kinds are 3
         brute="""Check every stretch:
 
 ```python
-for i ...: for j ...: if len(set(trees[i:j+1])) <= 2: best = max(...)
+class Solution:
+    def two_kinds(self, trees: List[int]) -> int:
+        n = len(trees)
+        best = 0
+        for i in range(n):
+            for j in range(i, n):
+                if len(set(trees[i:j + 1])) <= 2:  # at most two different kinds
+                    best = max(best, j - i + 1)
+        return best
 ```
 
 O(n^2) stretches times O(n) to build each set. Way too slow for n = 10^5.""",
@@ -1178,7 +1213,18 @@ Example in words: \"ABBAB\" with k = 1: change the A at index 3 to B and you get
         brute="""For every stretch, count its most common letter; the stretch works if `length - most_common <= k`:
 
 ```python
-for i ...: for j ...: piece = s[i:j+1]; need = len(piece) - max count
+class Solution:
+    def longest_after_edits(self, s: str, k: int) -> int:
+        n = len(s)
+        best = 0
+        for i in range(n):
+            for j in range(i, n):
+                piece = s[i:j + 1]
+                most_common = max(Counter(piece).values())
+                need = len(piece) - most_common  # letters we would have to change
+                if need <= k:
+                    best = max(best, len(piece))
+        return best
 ```
 
 O(n^2) stretches, each counted in O(n): O(n^3). Far too slow for n = 10^5.""",
@@ -1215,7 +1261,14 @@ Example in words: `code = \"tea\"`, `text = \"breakeat\"`: the stretch \"eat\" (
         brute="""Sort `code`, then sort every stretch of the same length and compare:
 
 ```python
-any(sorted(text[i:i+k]) == sorted(code) for i in range(n - k + 1))
+class Solution:
+    def contains_shuffle(self, code: str, text: str) -> bool:
+        k = len(code)
+        target = sorted(code)
+        for i in range(len(text) - k + 1):
+            if sorted(text[i:i + k]) == target:  # same letters in some order
+                return True
+        return False
 ```
 
 O(n * k log k). With both strings around 10^4 long that's around 10^9 steps.""",
@@ -1247,7 +1300,16 @@ Example in words: `text = \"XAYBZCAB\"`, `need = \"ABC\"`: \"CAB\" at the end ha
         brute="""Check every stretch, shortest first, by comparing counts:
 
 ```python
-for length in 1..n: for i: if Counter(text[i:i+length]) covers want: return it
+class Solution:
+    def smallest_cover(self, text: str, need: str) -> str:
+        want = Counter(need)
+        n = len(text)
+        for length in range(1, n + 1):  # shortest first, so the first hit is the answer
+            for i in range(n - length + 1):
+                have = Counter(text[i:i + length])
+                if all(have[ch] >= amount for ch, amount in want.items()):
+                    return text[i:i + length]
+        return ""
 ```
 
 O(n^2) stretches times the cost of counting each: O(n^3) in the worst case. Hopeless for n = 10^5.""",
@@ -1281,7 +1343,12 @@ Answer \"CAB\".""",
 
 Example in words: `[2, 6, -1, 4, 3, 5, 0]` with k = 3: the windows' maxima are 6, 6, 4, 5, 5.""",
         brute="""```python
-[max(readings[i:i + k]) for i in range(n - k + 1)]
+class Solution:
+    def window_peaks(self, readings: List[int], k: int) -> List[int]:
+        out = []
+        for i in range(len(readings) - k + 1):
+            out.append(max(readings[i:i + k]))  # looks at all k values again
+        return out
 ```
 
 Each `max` looks at k values, so O(n * k). With n = 10^5 and k = 5 * 10^4 that's billions of comparisons.""",
@@ -1316,9 +1383,20 @@ Example in words: `s = \"catdogxdogcat\"`, words `[\"cat\", \"dog\"]`: \"catdog\
         brute="""For every start index, cut the next `len(words) * w` characters into words and compare counts:
 
 ```python
-for i in range(n - L + 1):
-    parts = [s[i + j*w : i + (j+1)*w] for j in range(m)]
-    if Counter(parts) == Counter(words): out.append(i)
+class Solution:
+    def chain_starts(self, s: str, words: List[str]) -> List[int]:
+        w = len(words[0])
+        m = len(words)
+        L = m * w  # length of the full chain
+        want = Counter(words)
+        out = []
+        for i in range(len(s) - L + 1):
+            parts = []
+            for j in range(m):  # cut the stretch into m words
+                parts.append(s[i + j * w:i + (j + 1) * w])
+            if Counter(parts) == want:
+                out.append(i)
+        return out
 ```
 
 O(n * m * w), where m is the number of words. With n = 10^4 and m = 500 that's millions of slices and Counter builds. It passes small inputs but wastes a lot of repeated work.""",

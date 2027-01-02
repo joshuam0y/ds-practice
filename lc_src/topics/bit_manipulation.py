@@ -912,8 +912,12 @@ Tiny example: [7, 2, 7] -> 2.""",
         brute="""Count with a dict (or `Counter`) and return the value with count 1.
 
 ```python
-counts = Counter(nums)
-return next(v for v, c in counts.items() if c == 1)
+class Solution:
+    def lone_value(self, nums: List[int]) -> int:
+        counts = Counter(nums)
+        for value, count in counts.items():
+            if count == 1:
+                return value
 ```
 
 That's O(n) time, but O(n) extra memory, which the problem forbids. Counting with `nums.count(x)` for each x avoids the dict but is O(n^2): 9 x 10^8 steps at the max size.""",
@@ -936,7 +940,19 @@ Return 6.""",
 Tiny example: 5 is 101, so 2.""",
         brute="""`bin(n).count('1')`: convert to a binary string and count characters. Or check each of the 32 bits with `(n >> k) & 1`.
 
-Both are O(32), already fast. The interview point is knowing how to do it with bit operators, and the neat trick that does one step per 1 bit instead of per bit.""",
+Both are O(32), already fast. The interview point is knowing how to do it with bit operators, and the neat trick that does one step per 1 bit instead of per bit.
+
+Checking each of the 32 bits in code:
+
+```python
+class Solution:
+    def count_ones(self, n: int) -> int:
+        count = 0
+        for k in range(32):  # check each of the 32 bits
+            if (n >> k) & 1:
+                count += 1
+        return count
+```""",
         insight="""The lesson's trick: **`n & (n - 1)` erases the lowest 1 bit.** Subtracting 1 flips the lowest 1 to 0 and the zeros below it to 1; ANDing with n wipes all of those. So the number of times you can do this before n is 0 is exactly the number of 1 bits.""",
         trace="""Example 1: n = 44 = 101100.
 
@@ -954,7 +970,18 @@ n is 0. Return 3.""",
 Tiny example: n = 3 -> 0 (0), 1 (1), 10 (1), 11 (2) -> [0, 1, 1, 2].""",
         brute="""Count each number separately: `[bin(i).count('1') for i in range(n + 1)]`.
 
-Each count looks at about log2(n) bits, so O(n log n) total. That's fine in practice, but the problem asks for O(n): one O(1) step per number.""",
+Each count looks at about log2(n) bits, so O(n log n) total. That's fine in practice, but the problem asks for O(n): one O(1) step per number.
+
+In code:
+
+```python
+class Solution:
+    def ones_table(self, n: int) -> List[int]:
+        out = []
+        for i in range(n + 1):
+            out.append(bin(i).count("1"))  # looks at every bit of i
+        return out
+```""",
         insight="""Reuse earlier answers (a tiny dynamic programming idea). `i >> 1` is i with its last bit chopped off, and it is smaller than i, so its count is already known. i has the same 1s as `i >> 1` plus its own last bit `i & 1`:
 
 `ans[i] = ans[i >> 1] + (i & 1)`.""",
@@ -977,7 +1004,17 @@ Return [0, 1, 1, 2, 1, 2].""",
 Tiny example: [0, 2] (n = 2) -> 1.""",
         brute="""For each candidate v from 0 to n, check `v in nums`.
 
-A list `in` check is O(n), so that's O(n^2): 10^8 steps at n = 10^4. A set fixes the speed but uses O(n) extra memory.""",
+A list `in` check is O(n), so that's O(n^2): 10^8 steps at n = 10^4. A set fixes the speed but uses O(n) extra memory.
+
+In code:
+
+```python
+class Solution:
+    def lost_ticket(self, nums: List[int]) -> int:
+        for v in range(len(nums) + 1):
+            if v not in nums:  # O(n) search in a list
+                return v
+```""",
         insight="""Turn it into the lone-value problem: XOR together the full range 0..n **and** every value in the list. Every number that is present appears twice and cancels (`x ^ x == 0`); the missing number appears once and survives. `enumerate` gives indexes 0..n-1 for free, so start with n.""",
         trace="""Example 1: nums = [3, 0, 1], n = 3. Start acc = 3.
 
@@ -995,7 +1032,16 @@ Return 2.""",
 Tiny example: 1 is 31 zeros and a 1; mirrored it's a 1 followed by 31 zeros = 2^31.""",
         brute="""`int(format(n, '032b')[::-1], 2)`: make a 32-character string, reverse it, parse it.
 
-That's O(32) and correct. Interviewers want the bit-operator version, which is also O(32) but shows you can move bits around.""",
+That's O(32) and correct. Interviewers want the bit-operator version, which is also O(32) but shows you can move bits around.
+
+In code:
+
+```python
+class Solution:
+    def mirror_bits(self, n: int) -> int:
+        bits = format(n, "032b")  # 32 characters of 0 and 1
+        return int(bits[::-1], 2)  # reverse the text, read it as binary
+```""",
         insight="""It's the same as reversing a decimal number (`rev = rev * 10 + x % 10`), but in base 2: **pop** the last bit with `n & 1`, **push** it onto the answer with `(ans << 1) | bit`, and drop it from n with `n >>= 1`. Do it exactly 32 times so leading zeros of n become trailing zeros of the answer.""",
         trace="""Example 2 on the low bits: n = 6 = ...0110.
 
@@ -1014,7 +1060,16 @@ The answer is 0110 followed by 28 zeros = 2^30 + 2^29 = 1610612736.""",
 Tiny example: "10" + "1" = "11".""",
         brute="""`bin(int(a, 2) + int(b, 2))[2:]`: convert, add, convert back.
 
-In Python that's fine because ints are unbounded, but the problem forbids it: in other languages 10^4 binary digits overflow any built-in integer. Paper-style addition is O(n) anyway.""",
+In Python that's fine because ints are unbounded, but the problem forbids it: in other languages 10^4 binary digits overflow any built-in integer. Paper-style addition is O(n) anyway.
+
+The shortcut in code (correct, but it breaks the rule):
+
+```python
+class Solution:
+    def add_binary(self, a: str, b: str) -> str:
+        total = int(a, 2) + int(b, 2)  # read both as binary numbers
+        return bin(total)[2:]          # [2:] drops the "0b" at the front
+```""",
         insight="""Grade-school addition with base 2. Walk both strings from the right, keeping a carry. A column adds up to 0, 1, 2 or 3: write `total % 2` and carry `total // 2`. Keep going while either string has digits left **or** the carry is 1. It's the same carry loop as the digit tools in Math & Geometry, just with 2 instead of 10.""",
         trace="""Example 1: a = "101", b = "11".
 
@@ -1033,7 +1088,22 @@ Digits written (lowest first): 0, 0, 0, 1. Reversed: "1000".""",
 Tiny example: 2 and 3 -> 5.""",
         brute="""Count up one at a time with some other trick (like `len(range(...))` or incrementing with bit operators b times).
 
-That's O(|b|) steps and dodges the point. The real question is: how does a computer add using only bit operations?""",
+That's O(|b|) steps and dodges the point. The real question is: how does a computer add using only bit operations?
+
+In code:
+
+```python
+class Solution:
+    def add_without_plus(self, a: int, b: int) -> int:
+        # ~a flips every bit, which equals -a - 1. So -~a is a plus one, and ~-a is a minus one.
+        while b > 0:
+            a = -~a
+            b = ~-b
+        while b < 0:
+            a = ~-a
+            b = -~b
+        return a
+```""",
         insight="""Adding two bits: the sum bit is **XOR** (1 + 1 gives 0 in that column) and the carry is **AND** (1 + 1 carries 1 to the next column). So:
 
 - `a ^ b` = the sum ignoring carries.
@@ -1059,7 +1129,21 @@ b is 0, a = 1000 = 8. Bit 31 is clear, so return 8.""",
 Tiny example: -12 -> -21. 1000000009 -> 9000000001 is too big -> 0.""",
         brute="""`int(str(abs(x))[::-1])` with the sign put back, then a range check.
 
-That's O(digits), already optimal. The interview point is doing it with arithmetic and handling the sign and the 32-bit range correctly.""",
+That's O(digits), already optimal. The interview point is doing it with arithmetic and handling the sign and the 32-bit range correctly.
+
+In code:
+
+```python
+class Solution:
+    def reverse_digits(self, x: int) -> int:
+        digits = str(abs(x))[::-1]
+        value = int(digits)
+        if x < 0:  # put the sign back
+            value = -value
+        if value < -2 ** 31 or value > 2 ** 31 - 1:  # doesn't fit in 32 bits
+            return 0
+        return value
+```""",
         insight="""Use the digit tools: `% 10` for the last digit, `// 10` to drop it, `rev * 10 + digit` to build. Two traps:
 
 1. Python's `%` on a negative number is not the last digit (`-7 % 10` is 3), so work with `abs(x)` and remember the sign.
@@ -1080,12 +1164,17 @@ rev = 6904, inside the 32-bit range. Return 6904.""",
 
 Tiny example: 4 & 5 = 100 & 101 = 100 = 4.""",
         brute="""```python
-ans = left
-for v in range(left + 1, right + 1):
-    ans &= v
+class Solution:
+    def range_and(self, left: int, right: int) -> int:
+        ans = left
+        for v in range(left + 1, right + 1):
+            ans &= v
+        return ans
 ```
 
-O(right - left). The range can hold about 2 x 10^9 numbers, far too many.""",
+O(right - left). The range can hold about 2 x 10^9 numbers, far too many.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""AND keeps a bit only if **every** number has it. When you count from left to right, the low bits keep flipping: any position below the highest place where left and right differ hits a 0 somewhere. Only the **common binary prefix** of left and right survives.
 
 So shift both right until they're equal (that's the common prefix), counting shifts, then shift back to fill the chopped positions with zeros.""",
@@ -1103,7 +1192,20 @@ Prefix 11 shifted back by 2: 1100 = 12.""",
         restate="""Every value appears three times except one that appears once. **In:** the list. **Out:** the lonely value, using constant extra memory.
 
 Tiny example: [2, 2, 3, 2] -> 3.""",
-        brute="""Count with a dict and return the value with count 1: O(n) time but O(n) memory, which isn't allowed. XOR alone fails here: three copies of x XOR to x, not 0.""",
+        brute="""Count with a dict and return the value with count 1: O(n) time but O(n) memory, which isn't allowed. XOR alone fails here: three copies of x XOR to x, not 0.
+
+In code:
+
+```python
+class Solution:
+    def lone_among_triples(self, nums: List[int]) -> int:
+        counts = {}
+        for x in nums:
+            counts[x] = counts.get(x, 0) + 1
+        for value, count in counts.items():
+            if count == 1:
+                return value
+```""",
         insight="""Look at **one bit position at a time**. Count how many numbers have a 1 there. Each tripled value adds 0 or 3, so `count % 3` is exactly the lonely value's bit (0 or 1). Do this for all 32 positions and rebuild the number.
 
 Negative numbers: Python's `>>` on negatives behaves like two's complement, so bit counting works. At the end, if bit 31 is set, the value is negative in 32-bit terms: subtract 2^32 (the lesson's `to_signed32` idea).""",

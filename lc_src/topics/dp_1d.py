@@ -1703,13 +1703,16 @@ _LEARN = {
         brute="""List every sequence with recursion:
 
 ```python
-def ways(n):
-    if n <= 2:
-        return n
-    return ways(n - 1) + ways(n - 2)
+class Solution:
+    def count_ways(self, n: int) -> int:
+        if n <= 2:
+            return n
+        return self.count_ways(n - 1) + self.count_ways(n - 2)
 ```
 
-This is correct but each call makes two more calls, so the call tree roughly doubles per level: about O(2^n). For n = 45 that is over a billion calls, far beyond the time limit. The waste: ways(40) is computed from many different branches again and again.""",
+This is correct but each call makes two more calls, so the call tree roughly doubles per level: about O(2^n). For n = 45 that is over a billion calls, far beyond the time limit. The waste: ways(40) is computed from many different branches again and again.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Ask "what was the **last move**?" It was 1 step (from n - 1) or 2 steps (from n - 2). So ways(n) = ways(n - 1) + ways(n - 2). The words "how many ways" plus "choices at each step" are the DP signal. Each value depends only on the two before it, so this is the lesson template's **space optimized** form: two variables sliding left to right.""",
         trace=_trace_stairs(3),
         chunks=_chunks(_sol("dp-stair-ways"), [
@@ -1725,13 +1728,21 @@ This is correct but each call makes two more calls, so the call tree roughly dou
         brute="""Try every path recursively: from each step, pay and branch to +1 or +2.
 
 ```python
-def go(i):
-    if i >= n: return 0
-    return cost[i] + min(go(i + 1), go(i + 2))
-answer = min(go(0), go(1))
+class Solution:
+    def min_cost(self, cost: List[int]) -> int:
+        n = len(cost)
+
+        def go(i):  # cheapest way from step i to the top
+            if i >= n:
+                return 0
+            return cost[i] + min(go(i + 1), go(i + 2))
+
+        return min(go(0), go(1))  # you may start on either of the first two steps
 ```
 
-Two branches per step means about O(2^n) calls. With 300 steps that is astronomically many; the same go(i) is recomputed in countless branches.""",
+Two branches per step means about O(2^n) calls. With 300 steps that is astronomically many; the same go(i) is recomputed in countless branches.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The cheapest way to **stand on** position i only depends on the cheapest ways to stand on i - 1 and i - 2 (the last move came from one of them). "Smallest total" over a sequence of choices is the DP signal. This is the lesson's **bottom-up** template with `min` instead of `max`.""",
         trace=_trace_cheap([5, 20, 4]),
         chunks=_chunks(_sol("dp-cheapest-stairs"), [
@@ -1747,12 +1758,21 @@ Two branches per step means about O(2^n) calls. With 300 steps that is astronomi
         brute="""Try every subset of houses, skip the ones with neighbors, keep the best:
 
 ```python
-def go(i):                       # best from house i onward
-    if i >= len(nums): return 0
-    return max(go(i + 1), nums[i] + go(i + 2))
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        def go(i):  # best total from house i onward
+            if i >= len(nums):
+                return 0
+            skip = go(i + 1)
+            take = nums[i] + go(i + 2)  # taking i means skipping i + 1
+            return max(skip, take)
+
+        return go(0)
 ```
 
-Without a memo that is O(2^n) calls. With 100 houses, 2^100 is unthinkable. Simple rules like "every other house" are fast but wrong.""",
+Without a memo that is O(2^n) calls. With 100 houses, 2^100 is unthinkable. Simple rules like "every other house" are fast but wrong.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""At each house there are only two choices: **take** it (then the previous house is off limits) or **skip** it. "Most money" + "can't pick neighbors" = take-or-skip DP. `dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])`. This is exactly the lesson's worked example; the solution uses the **two-variable** template.""",
         trace=_trace_rob([3, 8, 4, 2, 9, 5]),
         chunks=_chunks(_sol("dp-street-heist"), [
@@ -1767,7 +1787,29 @@ Without a memo that is O(2^n) calls. With 100 houses, 2^100 is unthinkable. Simp
     ),
     "dp-ring-heist": dict(
         restate="Same as the street pickup (no two neighbors), but the houses form a circle, so the first and last are neighbors too. In: list of amounts. Out: best total. Tiny example: `[4, 2, 5]` gives 5, because 4 and 5 are now neighbors.",
-        brute="""Try every subset, reject ones with neighbors (including first + last), keep the best: O(2^n) subsets times O(n) to check each. At n = 100 that is impossible.""",
+        brute="""Try every subset, reject ones with neighbors (including first + last), keep the best: O(2^n) subsets times O(n) to check each. At n = 100 that is impossible.
+
+In code:
+
+```python
+class Solution:
+    def rob_ring(self, nums: List[int]) -> int:
+        n = len(nums)
+        best = 0
+        for mask in range(1 << n):  # every subset of houses
+            chosen = [i for i in range(n) if mask >> i & 1]
+            ok = True
+            for i in chosen:
+                neighbor = (i + 1) % n  # after the last house comes the first
+                if neighbor != i and neighbor in chosen:
+                    ok = False
+                    break
+            if ok:
+                best = max(best, sum(nums[i] for i in chosen))
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The circle only adds ONE rule: not both the first and the last house. So **split into two straight-line cases**: solve `nums[1:]` (first house unused) and `nums[:-1]` (last house unused) with the line solution, then take the max. Every valid plan fits at least one case. Reuse the lesson's **two-variable** template as a helper.""",
         trace=_trace_ring([4, 2, 5]),
         chunks=_chunks(_sol("dp-ring-heist"), [
@@ -1782,9 +1824,15 @@ Without a memo that is O(2^n) calls. With 100 houses, 2^100 is unthinkable. Simp
         brute="""Check every substring:
 
 ```python
-for length from n down to 1:
-    for each start i:
-        if s[i:i+length] is a palindrome: return it
+class Solution:
+    def longest_mirror(self, s: str) -> str:
+        n = len(s)
+        for length in range(n, 0, -1):  # longest first, so the first hit is the answer
+            for i in range(n - length + 1):
+                piece = s[i:i + length]
+                if piece == piece[::-1]:
+                    return piece
+        return ""
 ```
 
 There are about n^2 / 2 substrings, and checking one costs O(n): O(n^3). At n = 1000 that is around 10^9 / 6 character comparisons, too slow.""",
@@ -1801,7 +1849,22 @@ There are about n^2 / 2 substrings, and checking one costs O(n): O(n^3). At n = 
     ),
     "dp-count-mirror-substrings": dict(
         restate="Count all contiguous pieces of the string that are palindromes. Pieces at different positions count separately. In: a string. Out: a count. Tiny example: `\"aab\"` has 4 (a, a, b, aa).",
-        brute="""Check every substring with slicing: O(n^2) substrings times O(n) per check = O(n^3). At n = 1000 that is roughly 1.7 x 10^8 character comparisons, too slow in Python.""",
+        brute="""Check every substring with slicing: O(n^2) substrings times O(n) per check = O(n^3). At n = 1000 that is roughly 1.7 x 10^8 character comparisons, too slow in Python.
+
+In code:
+
+```python
+class Solution:
+    def count_mirrors(self, s: str) -> int:
+        n = len(s)
+        total = 0
+        for i in range(n):
+            for j in range(i + 1, n + 1):
+                t = s[i:j]
+                if t == t[::-1]:
+                    total += 1
+        return total
+```""",
         insight="""Whether s[i..j] is a palindrome reuses the answer for the inside s[i+1..j-1]. Store `pal[i][j]` in a table so each check is O(1). This is **interval DP**: the state is a range, and a range reads a smaller range inside it. To make sure the inside is ready, fill i from right to left.""",
         trace=_trace_count_pal("xyz"),
         chunks=_chunks(_sol("dp-count-mirror-substrings"), [
@@ -1818,15 +1881,24 @@ There are about n^2 / 2 substrings, and checking one costs O(n): O(n^3). At n = 
         brute="""Recursively try a one-digit piece or a two-digit piece at the front:
 
 ```python
-def ways(i):
-    if i == len(s): return 1
-    if s[i] == "0": return 0
-    total = ways(i + 1)
-    if valid two digits: total += ways(i + 2)
-    return total
+class Solution:
+    def count_decodings(self, s: str) -> int:
+        def ways(i):  # ways to decode s[i:]
+            if i == len(s):
+                return 1
+            if s[i] == "0":  # no letter starts with 0
+                return 0
+            total = ways(i + 1)  # use one digit
+            if i + 1 < len(s) and int(s[i:i + 2]) <= 26:
+                total += ways(i + 2)  # use two digits
+            return total
+
+        return ways(0)
 ```
 
-Without a memo this branches twice per digit: O(2^n). A string of 100 ones would need about 10^20 calls.""",
+Without a memo this branches twice per digit: O(2^n). A string of 100 ones would need about 10^20 calls.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""It is the stair problem with rules on the steps: the **last letter** used either 1 digit or 2 digits. dp[i] = ways for the first i digits. Add dp[i - 1] if the last digit is not 0, add dp[i - 2] if the last two digits are 10..26. "How many ways" + a string read left to right = prefix DP (lesson template, bottom-up).""",
         trace=_trace_decode("124"),
         chunks=_chunks(_sol("dp-decode-ways"), [
@@ -1843,12 +1915,24 @@ Without a memo this branches twice per digit: O(2^n). A string of 100 ones would
         brute="""Recursively try every coin as the next coin:
 
 ```python
-def best(a):
-    if a == 0: return 0
-    return 1 + min(best(a - c) for c in coins if c <= a)
+class Solution:
+    def fewest_coins(self, coins: List[int], amount: int) -> int:
+        def best(a):  # fewest coins that make a, or inf if impossible
+            if a == 0:
+                return 0
+            fewest = inf
+            for c in coins:
+                if c <= a:
+                    fewest = min(fewest, 1 + best(a - c))
+            return fewest
+
+        answer = best(amount)
+        return answer if answer < inf else -1
 ```
 
-The branching makes this exponential, roughly (number of coins)^(amount / smallest coin). Even amount 300 with 4 coins is hopeless. Greedy (biggest coin first) is fast but wrong: 5 + 1 + 1 + 1 for 8.""",
+The branching makes this exponential, roughly (number of coins)^(amount / smallest coin). Even amount 300 with 4 coins is hopeless. Greedy (biggest coin first) is fast but wrong: 5 + 1 + 1 + 1 for 8.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Ask "what was the **last coin**?" If it was c, the rest makes `a - c` and should itself use the fewest coins. So `dp[a] = 1 + min(dp[a - c])` over coins c. Only `amount + 1` different subproblems exist, so a table fills them once each. "Fewest" + "unlimited supply" + "exact amount" = this classic 1-D DP.""",
         trace=_trace_coins([1, 4, 5], 13),
         chunks=_chunks(_sol("dp-fewest-coins"), [
@@ -1861,7 +1945,21 @@ The branching makes this exponential, roughly (number of coins)^(amount / smalle
     ),
     "dp-max-product-run": dict(
         restate="Find the contiguous piece of the list whose numbers multiply to the biggest value. In: list of ints (may be negative or zero). Out: that product. Tiny example: `[-2, 5, -3]` gives 30 (all three).",
-        brute="""Try every start and extend to every end, keeping a running product: O(n^2). With 2000 numbers that is 2 million steps, which passes here but fails at the usual interview limit of 2 x 10^4 (4 x 10^8 steps). Interviewers expect O(n).""",
+        brute="""Try every start and extend to every end, keeping a running product: O(n^2). With 2000 numbers that is 2 million steps, which passes here but fails at the usual interview limit of 2 x 10^4 (4 x 10^8 steps). Interviewers expect O(n).
+
+In code:
+
+```python
+class Solution:
+    def max_product(self, nums: List[int]) -> int:
+        best = nums[0]
+        for i in range(len(nums)):         # every start
+            p = 1
+            for j in range(i, len(nums)):  # every end
+                p *= nums[j]
+                best = max(best, p)
+        return best
+```""",
         insight="""For sums, "best ending here" is enough (Kadane). For products a **negative flips** big and small: the most negative product so far becomes the biggest after one more negative. So keep **two** values per index: the largest and the smallest product ending here. Each new pair comes from x, x * old max, x * old min. This is an 'ending at i' DP with two numbers in the state.""",
         trace=_trace_maxprod([3, -1, 4, 2]),
         chunks=_chunks(_sol("dp-max-product-run"), [
@@ -1878,12 +1976,22 @@ The branching makes this exponential, roughly (number of coins)^(amount / smalle
         brute="""Try each word that matches the front, then recurse on the rest:
 
 ```python
-def ok(i):
-    if i == len(s): return True
-    return any(s.startswith(w, i) and ok(i + len(w)) for w in words)
+class Solution:
+    def can_split(self, s: str, words: List[str]) -> bool:
+        def ok(i):  # can s[i:] be split into words?
+            if i == len(s):
+                return True
+            for w in words:
+                if s.startswith(w, i) and ok(i + len(w)):
+                    return True
+            return False
+
+        return ok(0)
 ```
 
-On `\"aaaa...ab\"` with words a, aa, aaa this retries the same suffixes exponentially many times (no split exists, so it explores everything). 150 letters would never finish.""",
+On `"aaaa...ab"` with words a, aa, aaa this retries the same suffixes exponentially many times (no split exists, so it explores everything). 150 letters would never finish.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The only thing that matters after placing some words is **how much of s is covered** (an index). So `dp[i]` = can the first i letters be split. The **last word** is some `s[j:i]`: dp[i] is True if any j has dp[j] True and s[j:i] in the set. "Can it be split / segmented" = boolean prefix DP.""",
         trace=_trace_wordbreak("datascience", ["data", "science", "sci"]),
         chunks=_chunks(_sol("dp-word-split"), [
@@ -1897,7 +2005,28 @@ On `\"aaaa...ab\"` with words a, aa, aaa this retries the same suffixes exponent
     ),
     "dp-longest-rising": dict(
         restate="Pick numbers from the list, keeping their order, so each picked number is bigger than the previous one. How many can you pick at most? In: list of ints. Out: a length. Tiny example: `[1, 3, 2, 4]` gives 3 (1, 3, 4).",
-        brute="""Try all 2^n subsequences and keep the longest rising one. At n = 300, 2^300 is far beyond anything. Even n = 40 is about 10^12.""",
+        brute="""Try all 2^n subsequences and keep the longest rising one. At n = 300, 2^300 is far beyond anything. Even n = 40 is about 10^12.
+
+In code:
+
+```python
+class Solution:
+    def longest_rising(self, nums: List[int]) -> int:
+        n = len(nums)
+        best = 0
+        for mask in range(1 << n):  # every subsequence
+            picked = [nums[i] for i in range(n) if mask >> i & 1]
+            rising = True
+            for i in range(1, len(picked)):
+                if picked[i] <= picked[i - 1]:
+                    rising = False
+                    break
+            if rising:
+                best = max(best, len(picked))
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Let `dp[i]` be the longest rising subsequence that **ends at i**. Its **previous element** is some j < i with nums[j] < nums[i], so `dp[i] = 1 + max(dp[j])`. Because it can end anywhere, the answer is `max(dp)` (the 'ending at i' shape from the lesson). "Subsequence" in a statement is a strong DP hint.""",
         trace=_trace_lis([5, 1, 6, 2, 3, 9, 4]),
         chunks=_chunks(_sol("dp-longest-rising"), [
@@ -1910,7 +2039,23 @@ On `\"aaaa...ab\"` with words a, aa, aaa this retries the same suffixes exponent
     ),
     "dp-equal-halves": dict(
         restate="Can the weights be split into two piles with the same total? Every weight goes into one pile. In: list of positive ints. Out: True or False. Tiny example: `[3, 1, 4, 2]`: 3 + 2 = 1 + 4, so True.",
-        brute="""Try every subset as pile one: O(2^n). With 200 weights that is 2^200 subsets, impossible.""",
+        brute="""Try every subset as pile one: O(2^n). With 200 weights that is 2^200 subsets, impossible.
+
+In code:
+
+```python
+class Solution:
+    def can_partition(self, nums: List[int]) -> bool:
+        n = len(nums)
+        total = sum(nums)
+        for mask in range(1 << n):  # every choice for pile one
+            pile = sum(nums[i] for i in range(n) if mask >> i & 1)
+            if pile * 2 == total:
+                return True
+        return False
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""If one pile sums to total / 2, the other pile automatically does too. So the question is **"can some subset hit a target sum?"** The sums are small (at most 100 x 200 / 2 = 10,000), so track which sums are reachable. Each weight is take-or-skip and used once: the **0/1 knapsack** pattern. Loop sums downward so a weight is not reused.""",
         trace=_trace_partition([3, 1, 4, 2]),
         chunks=_chunks(_sol("dp-equal-halves"), [
@@ -1923,7 +2068,21 @@ On `\"aaaa...ab\"` with words a, aa, aaa this retries the same suffixes exponent
     ),
     "dp-best-run-sum": dict(
         restate="Daily gains (some negative). Find the consecutive stretch of days with the biggest total. At least one day. In: list of ints. Out: the best total. Tiny example: `[-3, -1, -2]` gives -1.",
-        brute="""Try every start and every end with a running sum: O(n^2). At 2000 days that is 2 million steps (fine here), but at 10^5 days it is 10^10 steps, far too slow. Interviews expect O(n).""",
+        brute="""Try every start and every end with a running sum: O(n^2). At 2000 days that is 2 million steps (fine here), but at 10^5 days it is 10^10 steps, far too slow. Interviews expect O(n).
+
+In code:
+
+```python
+class Solution:
+    def max_run_sum(self, nums: List[int]) -> int:
+        best = nums[0]
+        for i in range(len(nums)):
+            s = 0
+            for j in range(i, len(nums)):
+                s += nums[j]
+                best = max(best, s)
+        return best
+```""",
         insight="""A stretch ending today either **starts today** or **extends** the best stretch ending yesterday. If yesterday's best is negative, it only drags today down, so start fresh. `cur = max(x, cur + x)`. This is Kadane's algorithm: an 'ending at i' DP squeezed into one variable.""",
         trace=_trace_kadane([2, -5, 3, 4, -1, 2, -6]),
         chunks=_chunks(_sol("dp-best-run-sum"), [
@@ -1937,7 +2096,22 @@ On `\"aaaa...ab\"` with words a, aa, aaa this retries the same suffixes exponent
     ),
     "dp-circular-best-run": dict(
         restate="Like the best streak, but the list is a circle: a stretch may wrap from the end back to the start (each element used once). In: list of ints. Out: best total. Tiny example: `[5, -3, 5]` gives 10 by wrapping around the -3.",
-        brute="""For every start and every length 1..n, add up the elements with `% n` for wrapping: O(n^2). At 2000 that is 4 million steps, okay here but not at interview sizes (3 x 10^4 squared is 9 x 10^8).""",
+        brute="""For every start and every length 1..n, add up the elements with `% n` for wrapping: O(n^2). At 2000 that is 4 million steps, okay here but not at interview sizes (3 x 10^4 squared is 9 x 10^8).
+
+In code:
+
+```python
+class Solution:
+    def max_circular_sum(self, nums: List[int]) -> int:
+        n = len(nums)
+        best = nums[0]
+        for start in range(n):
+            s = 0
+            for length in range(1, n + 1):
+                s += nums[(start + length - 1) % n]
+                best = max(best, s)
+        return best
+```""",
         insight="""Two cases. **No wrap:** plain Kadane. **Wrap:** the stretch is everything except a contiguous middle piece, so maximize it by removing the most negative middle piece: `total - min_run`. Run a min-Kadane next to the max-Kadane. Watch the trap: if all numbers are negative, `total - min_run` = 0 means an empty stretch, which is not allowed.""",
         trace=_trace_circular([6, -4, -9, 2, 5]),
         chunks=_chunks(_sol("dp-circular-best-run"), [

@@ -808,9 +808,16 @@ Tiny example: [1, 4] and [4, 7] are fine back to back, so True.""",
         brute="""Compare every pair of meetings:
 
 ```python
-for i in range(n):
-    for j in range(i + 1, n):
-        if max(a_start, b_start) < min(a_end, b_end): return False
+class Solution:
+    def can_attend_all(self, meetings: List[List[int]]) -> bool:
+        n = len(meetings)
+        for i in range(n):
+            for j in range(i + 1, n):
+                a_start, a_end = meetings[i]
+                b_start, b_end = meetings[j]
+                if max(a_start, b_start) < min(a_end, b_end):  # they overlap
+                    return False
+        return True
 ```
 
 That is **O(n^2)**: with 10^4 meetings, about 5 * 10^7 pair checks. Slow in Python, and it doesn't scale.""",
@@ -842,7 +849,27 @@ No clash, return **True**.""",
         restate="""A sorted list of distinct numbers. Group runs of consecutive numbers (like 4, 5, 6) and write each run as "start->end", or just "x" if the run is one number.
 
 Tiny example: [0, 1, 2, 4] becomes ["0->2", "4"].""",
-        brute="""There is no slower obvious method worth using: you must look at each number at least once, so **O(n)** is already optimal. The challenge is the bookkeeping: knowing where a run starts and ends, and not reading past the end of the list.""",
+        brute="""There is no slower obvious method worth using: you must look at each number at least once, so **O(n)** is already optimal. The challenge is the bookkeeping: knowing where a run starts and ends, and not reading past the end of the list.
+
+In code:
+
+```python
+class Solution:
+    def badge_ranges(self, badges: List[int]) -> List[str]:
+        out = []
+        i = 0
+        while i < len(badges):
+            start = badges[i]
+            while i + 1 < len(badges) and badges[i + 1] == badges[i] + 1:  # the run continues
+                i += 1
+            end = badges[i]
+            if start == end:
+                out.append(str(start))
+            else:
+                out.append(str(start) + "->" + str(end))
+            i += 1
+        return out
+```""",
         insight="""A run is a mini interval `[start, end]`. Like merging intervals, walk left to right and **extend the current run** while the next number is exactly `current + 1`; otherwise **close the run and start a new one**. The input is already sorted, which is the first step of the lesson's sweep done for you.""",
         trace="""Example 1: `[0, 1, 2, 4, 5, 7]`.
 
@@ -874,7 +901,29 @@ Tiny example: [0, 1, 2, 4] becomes ["0->2", "4"].""",
         restate="""A list of time ranges [start, end]. Combine any ranges that overlap or touch into one bigger range, and return the result sorted.
 
 Tiny example: [1, 4] and [4, 5] touch at 4, so they become [1, 5].""",
-        brute="""Repeatedly scan all pairs; whenever two overlap, replace them with their union, and start over until no pair overlaps. Each full scan is O(n^2) and you may need up to n merges, so **O(n^3)** in the worst case: with 10^4 bookings, 10^12 steps.""",
+        brute="""Repeatedly scan all pairs; whenever two overlap, replace them with their union, and start over until no pair overlaps. Each full scan is O(n^2) and you may need up to n merges, so **O(n^3)** in the worst case: with 10^4 bookings, 10^12 steps.
+
+In code:
+
+```python
+class Solution:
+    def combine_bookings(self, bookings: List[List[int]]) -> List[List[int]]:
+        merged = [list(b) for b in bookings]
+
+        def merge_one_pair():  # finds one overlapping pair and joins it
+            for i in range(len(merged)):
+                for j in range(i + 1, len(merged)):
+                    a, b = merged[i], merged[j]
+                    if max(a[0], b[0]) <= min(a[1], b[1]):
+                        merged[i] = [min(a[0], b[0]), max(a[1], b[1])]
+                        merged.pop(j)
+                        return True
+            return False  # no pair overlaps any more
+
+        while merge_one_pair():  # start over after every merge
+            pass
+        return sorted(merged)
+```""",
         insight="""**Sort by start.** Then any booking that overlaps the current block must come right after it, so you only ever compare against the **last merged block**. This is exactly the lesson's template.
 
 Overlap test with inclusive ends (touching counts): `start <= last_end`. Extend with `max(last_end, end)` because a booking can sit fully inside the block.""",
@@ -910,7 +959,22 @@ Overlap test with inclusive ends (touching counts): `start <= last_end`. Extend 
         restate="""A sorted list of non-overlapping shifts, plus one new shift. Add the new shift, merging it with any shifts it overlaps or touches, and keep the list sorted.
 
 Tiny example: shifts [[3, 5], [8, 10]], new [0, 1]: it fits before everything, so [[0, 1], [3, 5], [8, 10]].""",
-        brute="""Append the new shift, sort everything, and run the merge-intervals sweep. That is **O(n log n)**, which passes, but it throws away the fact that the input is already sorted. The intended answer is **O(n)**.""",
+        brute="""Append the new shift, sort everything, and run the merge-intervals sweep. That is **O(n log n)**, which passes, but it throws away the fact that the input is already sorted. The intended answer is **O(n)**.
+
+In code:
+
+```python
+class Solution:
+    def add_shift(self, shifts: List[List[int]], extra: List[int]) -> List[List[int]]:
+        everything = sorted(shifts + [extra])
+        out = []
+        for start, end in everything:
+            if out and start <= out[-1][1]:  # overlaps the last one: stretch it
+                out[-1][1] = max(out[-1][1], end)
+            else:
+                out.append([start, end])
+        return out
+```""",
         insight="""Since the shifts are sorted and separate, they fall into **three groups** relative to the new shift:
 1. Shifts that **end before** it starts: copy them unchanged.
 2. Shifts that **overlap** it: absorb them, widening the new shift with min of starts and max of ends.
@@ -954,7 +1018,26 @@ Result: `[[1, 2], [4, 11]]`.""",
         restate="""A list of classes with start and end times. Drop as few classes as possible so that the remaining ones don't overlap. Classes that only touch (one ends at 3, the next starts at 3) are fine.
 
 Tiny example: [1, 2] and [2, 3] only touch, so drop 0.""",
-        brute="""Try every subset of classes to keep, check that it has no overlaps, and take the largest. That is **O(2^n * n)**: 2^20 is already a million, and n can be 10^4.""",
+        brute="""Try every subset of classes to keep, check that it has no overlaps, and take the largest. That is **O(2^n * n)**: 2^20 is already a million, and n can be 10^4.
+
+In code:
+
+```python
+class Solution:
+    def fewest_drops(self, classes: List[List[int]]) -> int:
+        n = len(classes)
+        most_kept = 0
+        for mask in range(1 << n):  # every subset of classes to keep
+            kept = sorted(classes[i] for i in range(n) if mask >> i & 1)
+            ok = True
+            for i in range(1, len(kept)):
+                if kept[i][0] < kept[i - 1][1]:  # starts before the previous one ends
+                    ok = False
+                    break
+            if ok:
+                most_kept = max(most_kept, len(kept))
+        return n - most_kept
+```""",
         insight="""Dropping the fewest = **keeping the most**. Greedy: always keep the class that **ends earliest**. It leaves the most room for everything after it, and any other choice could only end later and block more.
 
 So this problem **sorts by end**, not by start. Then sweep: keep a class if it starts at or after the last kept end; otherwise drop it. The lesson calls this out as the case where sorting by end is right.""",
@@ -992,7 +1075,25 @@ Answer **2**.""",
         restate="""Balloons are horizontal ranges [start, end] (inclusive). A vertical shot at position x pops every balloon whose range contains x. What is the fewest number of shots that pops them all?
 
 Tiny example: [1, 2] and [2, 3] both contain 2, so one shot.""",
-        brute="""Try shooting at every combination of candidate positions (every balloon end), smallest combinations first, until one pops everything. That is exponential in the number of balloons; with 10^5 balloons it is impossible.""",
+        brute="""Try shooting at every combination of candidate positions (every balloon end), smallest combinations first, until one pops everything. That is exponential in the number of balloons; with 10^5 balloons it is impossible.
+
+In code:
+
+```python
+class Solution:
+    def fewest_shots(self, balloons: List[List[int]]) -> int:
+        spots = sorted({end for _, end in balloons})  # shooting at balloon ends is enough
+        for count in range(1, len(spots) + 1):  # fewest shots first
+            for shots in combinations(spots, count):
+                all_popped = True
+                for start, end in balloons:
+                    if not any(start <= x <= end for x in shots):
+                        all_popped = False
+                        break
+                if all_popped:
+                    return count
+        return 0
+```""",
         insight="""Look at the balloon that **ends first**. Some shot must hit it, so somewhere between its start and end. Shooting at its **end** is never worse than shooting earlier: every balloon that contains an earlier point inside it and is still unpopped also reaches its end (it ends no sooner). So:
 
 **Sort by end**, shoot at the first end, skip every balloon that starts at or before that shot, then shoot at the end of the next unpopped balloon. It is the same greedy as fewest removals, with inclusive ends (`start > shot` means a new shot).""",
@@ -1032,8 +1133,16 @@ Tiny example: [2, 4] and [7, 10] never overlap, so 1 room.""",
         brute="""For each start time, count how many interviews are running at that moment, and take the maximum:
 
 ```python
-for t in starts:
-    count interviews with s <= t < e
+class Solution:
+    def rooms_needed(self, interviews: List[List[int]]) -> int:
+        best = 0
+        for t, _ in interviews:  # the busiest moment is always at some start time
+            running = 0
+            for s, e in interviews:
+                if s <= t < e:
+                    running += 1
+            best = max(best, running)
+        return best
 ```
 
 That is **O(n^2)**: 10^8 checks with 10^4 interviews. Too slow in Python.""",
@@ -1072,7 +1181,17 @@ Tiny example: windows [2, 3] and [5, 9], query 9: only [5, 9] contains it, size 
         brute="""For each query, scan every window:
 
 ```python
-sizes = [r - l + 1 for l, r in windows if l <= q <= r]
+class Solution:
+    def smallest_covering(self, windows: List[List[int]], queries: List[int]) -> List[int]:
+        out = []
+        for q in queries:
+            best = -1
+            for l, r in windows:  # scan every window
+                size = r - l + 1
+                if l <= q <= r and (best == -1 or size < best):
+                    best = size
+            out.append(best)
+        return out
 ```
 
 That is **O(n * q)**: 10^4 * 10^4 = 10^8 checks. Too slow in Python.""",

@@ -1743,11 +1743,20 @@ Tiny example: `4 -> 8 -> 15 -> 16` becomes `16 -> 15 -> 8 -> 4`, so you return t
         brute="""Copy the values into a Python list, reverse it, and build brand new nodes:
 
 ```python
-vals = []
-while head:
-    vals.append(head.val)
-    head = head.next
-return build_new_list(vals[::-1])
+class Solution:
+    def reverse_route(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        vals = []
+        while head:
+            vals.append(head.val)
+            head = head.next
+
+        # build brand new nodes in reverse order
+        dummy = ListNode()
+        tail = dummy
+        for v in reversed(vals):
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
 ```
 
 This is O(n) time, which is already optimal, but it uses **O(n) extra space** for the copy and new nodes. Interviewers expect the in-place version that only re-points arrows, with O(1) extra space.""",
@@ -1788,8 +1797,21 @@ Tiny example: `1 -> 4 -> 9` and `2 -> 3 -> 10` become `1 -> 2 -> 3 -> 4 -> 9 -> 
         brute="""Collect every value, sort, and build a new list:
 
 ```python
-vals = values_of(a) + values_of(b)
-return build_new_list(sorted(vals))
+class Solution:
+    def merge_queues(self, a: Optional[ListNode], b: Optional[ListNode]) -> Optional[ListNode]:
+        vals = []
+        for node in (a, b):
+            while node:
+                vals.append(node.val)
+                node = node.next
+        vals.sort()
+
+        dummy = ListNode()
+        tail = dummy
+        for v in vals:
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
 ```
 
 That is **O((m + n) log(m + n))** time and O(m + n) extra space, and it throws away the fact that both lists are already sorted. The merge below is O(m + n) time and O(1) extra space.""",
@@ -1834,14 +1856,17 @@ Tiny example: `3 1 4 1 5` has 5 nodes; the 3rd one (value 4) is the middle, so t
         brute="""Two passes: count the nodes, then walk half way:
 
 ```python
-n, node = 0, head
-while node:
-    n += 1
-    node = node.next
-node = head
-for _ in range(n // 2):
-    node = node.next
-return node
+class Solution:
+    def middle_car(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        n = 0
+        node = head
+        while node:  # pass 1: count the nodes
+            n += 1
+            node = node.next
+        node = head
+        for _ in range(n // 2):  # pass 2: walk half way
+            node = node.next
+        return node
 ```
 
 This is already **O(n)** time and O(1) space, so it is a fine answer. The fast and slow version does it in a single pass and is the pattern interviewers want to see, because it reappears in cycle detection and palindrome checks.""",
@@ -1876,13 +1901,15 @@ Tiny example: `3 -> 8 -> 1 -> 6 -> (back to 8)` loops forever, so True. `3 -> 8 
         brute="""Remember every node you visit in a set; if you see one again, there is a loop:
 
 ```python
-seen = set()
-while head:
-    if head in seen:
-        return True
-    seen.add(head)
-    head = head.next
-return False
+class Solution:
+    def has_loop(self, head: Optional[ListNode]) -> bool:
+        seen = set()
+        while head:
+            if head in seen:  # the same node again, not just the same value
+                return True
+            seen.add(head)
+            head = head.next
+        return False
 ```
 
 This is O(n) time, but **O(n) extra memory** (up to 10^4 nodes stored). The follow up asks for O(1) memory.""",
@@ -1918,11 +1945,13 @@ Tiny example: `1 2 2 1` reads the same backward, so True. `1 2 3` backward is `3
         brute="""Copy the values into a Python list and compare it with its reverse:
 
 ```python
-v = []
-while head:
-    v.append(head.val)
-    head = head.next
-return v == v[::-1]
+class Solution:
+    def reads_same_backward(self, head: Optional[ListNode]) -> bool:
+        v = []
+        while head:
+            v.append(head.val)
+            head = head.next
+        return v == v[::-1]
 ```
 
 O(n) time, which is optimal, but **O(n) extra space** for the copy (up to 10^5 values). The follow up asks for O(1) space.""",
@@ -1969,12 +1998,20 @@ Tiny example: `10 20 30 40 50` with n = 2. The 2nd from the end is 40, so the re
         brute="""Two passes: count the length L, then walk to node L - n - 1 and skip the next one:
 
 ```python
-L = length(head)
-# special case: if n == L, the head itself goes, return head.next
-node = head
-for _ in range(L - n - 1):
-    node = node.next
-node.next = node.next.next
+class Solution:
+    def drop_from_end(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        L = 0
+        node = head
+        while node:  # pass 1: count the nodes
+            L += 1
+            node = node.next
+        if n == L:  # special case: the head itself goes
+            return head.next
+        node = head
+        for _ in range(L - n - 1):  # pass 2: stop just before the one to remove
+            node = node.next
+        node.next = node.next.next
+        return head
 ```
 
 This is O(n), already optimal in Big-O, but needs two passes and a special case for removing the head. The one-pass version below uses a gap between two pointers and a dummy node.""",
@@ -2010,7 +2047,28 @@ This is O(n), already optimal in Big-O, but needs two passes and a special case 
         restate="""Given a chain and a number x, rearrange so all nodes with values smaller than x come first, then all the others, keeping the original order inside each group.
 
 Tiny example: `5 1 8 3 6 2` with x = 4 becomes `1 3 2 5 8 6`.""",
-        brute="""Copy the values into a Python list, build `small + big` with list comprehensions, then build a new linked list. That is O(n) time but **O(n) extra space** and new nodes, while the problem is really about re-linking.""",
+        brute="""Copy the values into a Python list, build `small + big` with list comprehensions, then build a new linked list. That is O(n) time but **O(n) extra space** and new nodes, while the problem is really about re-linking.
+
+In code:
+
+```python
+class Solution:
+    def split_around(self, head: Optional[ListNode], x: int) -> Optional[ListNode]:
+        small, big = [], []
+        while head:
+            if head.val < x:
+                small.append(head.val)
+            else:
+                big.append(head.val)
+            head = head.next
+
+        dummy = ListNode()
+        tail = dummy
+        for v in small + big:
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
+```""",
         insight="""Build **two separate lists** while walking once: one for small values and one for the rest. Each starts empty, so each gets its own **dummy node** (from the lesson). At the end, glue small's tail to big's first real node, and cut big's tail with `None` so no old arrow forms a loop.""",
         trace="""Example 1: `5 1 8 3 6 2`, x = 4.
 
@@ -2054,8 +2112,20 @@ Tiny example: `1 2 2 3 4 4 5` becomes `1 3 5`.""",
         brute="""Count every value, then keep values with count 1:
 
 ```python
-v = values(head)
-return build_new_list([a for a in v if v.count(a) == 1])
+class Solution:
+    def keep_unique(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        vals = []
+        while head:
+            vals.append(head.val)
+            head = head.next
+
+        dummy = ListNode()
+        tail = dummy
+        for v in vals:
+            if vals.count(v) == 1:  # O(n) scan for every value
+                tail.next = ListNode(v)
+                tail = tail.next
+        return dummy.next
 ```
 
 `v.count` inside a loop is **O(n^2)**, and it builds new nodes. A Counter makes it O(n) but still O(n) extra space. Because the list is sorted, we can do it in one pass with O(1) space.""",
@@ -2099,7 +2169,27 @@ Return D.next: `1 3 5`.""",
 Tiny example: `1 2 3 4 5` rotated by 2 becomes `4 5 1 2 3`.""",
         brute="""Do exactly what the statement says, k times: walk to the second to last node, detach the last node, put it in front.
 
-Each rotation is O(n), so this is **O(n * k)**. With k up to 2 * 10^9 that is billions of operations. Far too slow.""",
+Each rotation is O(n), so this is **O(n * k)**. With k up to 2 * 10^9 that is billions of operations. Far too slow.
+
+In code:
+
+```python
+class Solution:
+    def shift_carousel(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        if head is None or head.next is None:  # nothing to rotate
+            return head
+        for _ in range(k):
+            node = head
+            while node.next.next:  # stop at the second to last node
+                node = node.next
+            last = node.next
+            node.next = None  # detach the last node
+            last.next = head  # and put it in front
+            head = last
+        return head
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Rotating n times (n = length) gives back the same list, so only **k % n** matters (`%` is the remainder). After that, rotating by k just moves the **last k nodes as one block** to the front: cut the list before that block and attach the old tail to the old head. Three pointer changes.""",
         trace="""Example 1: `1 2 3 4 5`, k = 2.
 
@@ -2138,7 +2228,26 @@ Each rotation is O(n), so this is **O(n * k)**. With k up to 2 * 10^9 that is bi
         restate="""Reverse only the part of the chain from position left to position right (counting from 1), leaving the rest alone. Return the head.
 
 Tiny example: `1 2 3 4 5` with left = 2, right = 4: the part `2 3 4` flips, giving `1 4 3 2 5`.""",
-        brute="""Copy values into a Python list, reverse the slice `v[left - 1:right]`, and build a new list. O(n) time but **O(n) extra space** and new nodes; the problem wants in-place re-linking in one pass.""",
+        brute="""Copy values into a Python list, reverse the slice `v[left - 1:right]`, and build a new list. O(n) time but **O(n) extra space** and new nodes; the problem wants in-place re-linking in one pass.
+
+In code:
+
+```python
+class Solution:
+    def reverse_span(self, head: Optional[ListNode], left: int, right: int) -> Optional[ListNode]:
+        vals = []
+        while head:
+            vals.append(head.val)
+            head = head.next
+        vals[left - 1:right] = vals[left - 1:right][::-1]  # positions are 1-based
+
+        dummy = ListNode()
+        tail = dummy
+        for v in vals:
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
+```""",
         insight="""You need the node **before** the stretch to reconnect it, and when left = 1 that node does not exist: use a **dummy node**. Then reverse by 'moving to the front': the stretch's first node (`curr`) stays put while, one by one, the node after it is lifted out and inserted right after `before`. After right - left moves the stretch is reversed.""",
         trace="""Example 1: `D 1 2 3 4 5`, left = 2, right = 4. before = 1, curr = 2.
 
@@ -2176,8 +2285,22 @@ Tiny example: 342 is `2 -> 4 -> 3` and 465 is `5 -> 6 -> 4`. 342 + 465 = 807, st
         brute="""Convert each list to a Python int, add, and convert back:
 
 ```python
-total = to_int(a) + to_int(b)
-return digits_backward(total)
+class Solution:
+    def add_backward(self, a: Optional[ListNode], b: Optional[ListNode]) -> Optional[ListNode]:
+        def to_int(node):
+            digits = ""
+            while node:
+                digits = str(node.val) + digits  # the list is backward, so add at the front
+                node = node.next
+            return int(digits)
+
+        total = to_int(a) + to_int(b)
+        dummy = ListNode()
+        tail = dummy
+        for ch in reversed(str(total)):  # last digit first
+            tail.next = ListNode(int(ch))
+            tail = tail.next
+        return dummy.next
 ```
 
 Python's big ints make this work and it is O(n) here. But in most languages a 100 digit number overflows, so interviewers expect digit by digit addition. It also shows you can handle a carry.""",
@@ -2223,9 +2346,27 @@ Tiny example: `1 2 3 4 5` becomes `1 5 2 4 3`.""",
         brute="""Put all nodes in a Python list, then use two indexes from both ends to re-link them:
 
 ```python
-nodes = all_nodes(head)
-i, j = 0, len(nodes) - 1
-# link nodes[i], nodes[j], nodes[i+1], nodes[j-1], ...
+class Solution:
+    def fold_line(self, head: Optional[ListNode]) -> None:
+        nodes = []
+        while head:
+            nodes.append(head)
+            head = head.next
+
+        # take one from the front, one from the back, and so on
+        order = []
+        i, j = 0, len(nodes) - 1
+        while i <= j:
+            order.append(nodes[i])
+            if i != j:  # don't add the middle node twice
+                order.append(nodes[j])
+            i += 1
+            j -= 1
+
+        for k in range(len(order) - 1):  # re-link in the new order
+            order[k].next = order[k + 1]
+        if order:
+            order[-1].next = None
 ```
 
 O(n) time but **O(n) extra space** for the array of nodes. The in-place approach uses O(1).""",
@@ -2278,11 +2419,13 @@ Tiny example: `[1, 3, 4, 2, 2]`: 2 appears twice, so the answer is 2.""",
         brute="""Remember what you have seen:
 
 ```python
-seen = set()
-for x in nums:
-    if x in seen:
-        return x
-    seen.add(x)
+class Solution:
+    def duplicate_ticket(self, nums: List[int]) -> int:
+        seen = set()
+        for x in nums:
+            if x in seen:
+                return x
+            seen.add(x)
 ```
 
 O(n) time but **O(n) extra memory**, not allowed. Sorting finds it too, but sorting changes the list (also not allowed). Two nested loops use O(1) memory but are **O(n^2)**: 10^10 steps for n = 10^5.""",
@@ -2325,7 +2468,42 @@ They meet at 2. Phase 2: slow restarts at nums[0] = 1, fast stays at 2, both mov
 Tiny example: `[[1, 1], [2, 1]]` means node 1's random points to node 2 and node 2's random points to itself. The copy must have the same shape, but made of new nodes.""",
         brute="""Copy along `next`, and for each node find its random target by walking the original list from the head to learn the target's position, then walk the copy to that position:
 
-O(n) work per node, so **O(n^2)** overall: 10^6 steps for 1000 nodes. Works, but slow, and fiddly.""",
+O(n) work per node, so **O(n^2)** overall: 10^6 steps for 1000 nodes. Works, but slow, and fiddly.
+
+In code:
+
+```python
+class Solution:
+    def clone_list(self, head: Optional[Node]) -> Optional[Node]:
+        if head is None:
+            return None
+
+        # 1. Copy the chain of next pointers
+        new_head = Node(head.val)
+        tail = new_head
+        node = head.next
+        while node:
+            tail.next = Node(node.val)
+            tail = tail.next
+            node = node.next
+
+        # 2. For each node, find its random target by counting steps from the head
+        node, copy = head, new_head
+        while node:
+            if node.random:
+                steps = 0
+                walker = head
+                while walker is not node.random:
+                    walker = walker.next
+                    steps += 1
+                target = new_head
+                for _ in range(steps):  # the same number of steps in the copy
+                    target = target.next
+                copy.random = target
+            node = node.next
+            copy = copy.next
+        return new_head
+```""",
         insight="""The hard part: when you copy a node, its random target might not have a copy yet. Solve it with **two passes and a hash map** (dict) from original node to copy:
 
 1. create every copy (no pointers yet) and store `copies[original] = copy`,
@@ -2366,7 +2544,33 @@ This is the 'draw the pointers first' advice from the lesson: draw an arrow from
 Tiny example (capacity 2): put 1, put 2, get 1 (now 2 is the oldest), put 3 evicts 2, so get 2 returns -1.""",
         brute="""Keep a Python list of (key, value) in order of use. To use a key, find it, remove it, append it; evict from the front.
 
-Finding and removing from a list is **O(capacity)** per call. With 3000 keys and 2 * 10^5 calls that is up to 6 * 10^8 steps, and it breaks the O(1) requirement.""",
+Finding and removing from a list is **O(capacity)** per call. With 3000 keys and 2 * 10^5 calls that is up to 6 * 10^8 steps, and it breaks the O(1) requirement.
+
+In code:
+
+```python
+class RecentCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.items = []  # [key, value] pairs, least recently used first
+
+    def get(self, key: int) -> int:
+        for i in range(len(self.items)):  # O(capacity) search
+            if self.items[i][0] == key:
+                item = self.items.pop(i)
+                self.items.append(item)  # now the most recently used
+                return item[1]
+        return -1
+
+    def put(self, key: int, value: int) -> None:
+        for i in range(len(self.items)):
+            if self.items[i][0] == key:
+                self.items.pop(i)  # remove the old version
+                break
+        self.items.append([key, value])
+        if len(self.items) > self.capacity:
+            self.items.pop(0)  # evict the least recently used
+```""",
         insight="""Two jobs, two structures:
 
 - a **dict** finds a key's entry in O(1);
@@ -2440,7 +2644,27 @@ Store the list node in the dict. Use two **sentinel** nodes (dummy nodes, from t
 Tiny example: `1 4 5`, `1 3 4`, `2 6` merge into `1 1 2 3 4 4 5 6`.""",
         brute="""Option 1: collect every value, sort, build a new list: **O(N log N)** time and O(N) extra space (N = total nodes).
 
-Option 2: merge list 1 with list 2, then the result with list 3, and so on. The growing result gets re-walked every time: **O(k * N)**, up to 1000 * 10^4 = 10^7 steps, and it does not use the sortedness well.""",
+Option 2: merge list 1 with list 2, then the result with list 3, and so on. The growing result gets re-walked every time: **O(k * N)**, up to 1000 * 10^4 = 10^7 steps, and it does not use the sortedness well.
+
+Option 1 in code:
+
+```python
+class Solution:
+    def merge_feeds(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+        vals = []
+        for node in lists:
+            while node:
+                vals.append(node.val)
+                node = node.next
+        vals.sort()
+
+        dummy = ListNode()
+        tail = dummy
+        for v in vals:
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
+```""",
         insight="""The next node of the answer is always the **smallest among the k front nodes**. Picking the smallest of k items repeatedly is what a **min-heap** is for: `heapq` gives the smallest in O(log k). It is the two-list merge from this topic (dummy + tail), with the 'compare two fronts' step replaced by a heap of k fronts.""",
         trace="""Example 1: lists A = `1 4 5`, B = `1 3 4`, C = `2 6`. Heap holds (value, list index, node).
 
@@ -2478,7 +2702,32 @@ Option 2: merge list 1 with list 2, then the result with list 3, and so on. The 
         restate="""Reverse the chain in blocks of k nodes. A final block with fewer than k nodes stays as it is. Re-link nodes only, O(1) extra space.
 
 Tiny example: `1 2 3 4 5` with k = 2: blocks `[1 2] [3 4] [5]` become `2 1 4 3 5`.""",
-        brute="""Copy values into a Python list, reverse each full slice of length k, and build a new list. O(n) time but **O(n) extra space** and new nodes, which the problem forbids.""",
+        brute="""Copy values into a Python list, reverse each full slice of length k, and build a new list. O(n) time but **O(n) extra space** and new nodes, which the problem forbids.
+
+In code:
+
+```python
+class Solution:
+    def reverse_blocks(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        vals = []
+        while head:
+            vals.append(head.val)
+            head = head.next
+
+        out = []
+        for i in range(0, len(vals), k):
+            block = vals[i:i + k]
+            if len(block) == k:  # only full blocks are reversed
+                block = block[::-1]
+            out += block
+
+        dummy = ListNode()
+        tail = dummy
+        for v in out:
+            tail.next = ListNode(v)
+            tail = tail.next
+        return dummy.next
+```""",
         insight="""This is the **reverse** template applied block by block, plus a **dummy node** so the first block (which changes the head) is not special. For each block:
 
 1. from `group_prev` (the node before the block), walk k steps to find the block's last node `kth`; if you fall off, stop;

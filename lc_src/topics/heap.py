@@ -1099,11 +1099,16 @@ Tiny example: `[10, 4]` gives one turn: 10 and 4 leave 6, so the answer is 6."""
         brute="""Sort the list every turn and take the last two:
 
 ```python
-while len(s) > 1:
-    s.sort()
-    x, y = s.pop(), s.pop()
-    if x != y:
-        s.append(x - y)
+class Solution:
+    def last_rock(self, stones: List[int]) -> int:
+        s = list(stones)
+        while len(s) > 1:
+            s.sort()
+            x = s.pop()
+            y = s.pop()
+            if x != y:
+                s.append(x - y)
+        return s[0] if s else 0
 ```
 
 Each sort is O(n log n), and there can be up to n turns, so this is **O(n^2 log n)**. With n = 30 that is fine in practice, but it is the wrong habit: we re-sort a list that barely changed. In a bigger version (n = 10^5) it would be around 10^11 steps.""",
@@ -1151,8 +1156,15 @@ Tiny example: k = 1 means "report the maximum so far". Scores -3 then 5 give ans
         brute="""Keep every score in a list and sort it after each add:
 
 ```python
-self.all.append(val)
-return sorted(self.all, reverse=True)[self.k - 1]
+class StreamRank:
+    def __init__(self, k: int, nums: List[int]):
+        self.k = k
+        self.all = list(nums)
+
+    def add(self, val: int) -> int:
+        self.all.append(val)
+        ordered = sorted(self.all, reverse=True)  # sorts everything again
+        return ordered[self.k - 1]
 ```
 
 Each add costs O(n log n) for n scores so far. With 10^4 starting scores and 10^4 adds, that is about 10^4 * (2 * 10^4 * 15), roughly 3 * 10^9 steps. Too slow.""",
@@ -1198,7 +1210,9 @@ Tiny example: `[12, 5, 30, 7, 19]` with k = 2. Biggest to smallest: 30, 19, ... 
         brute="""Sort everything and index:
 
 ```python
-return sorted(sales, reverse=True)[k - 1]
+class Solution:
+    def kth_biggest(self, sales: List[int], k: int) -> int:
+        return sorted(sales, reverse=True)[k - 1]
 ```
 
 This is **O(n log n)**, about 10^5 * 17 = 1.7 * 10^6 steps at the max size, which actually passes. It is a fine first answer in an interview. The follow-up is: can you avoid ordering all n values when you only care about k of them?""",
@@ -1237,7 +1251,9 @@ Tiny example: points (5, 5) and (0, 3), k = 1. (0, 3) is 3 away and (5, 5) is ab
         brute="""Sort all points by distance and take the first k:
 
 ```python
-return sorted(points, key=lambda p: p[0]**2 + p[1]**2)[:k]
+class Solution:
+    def nearest_k(self, points: List[List[int]], k: int) -> List[List[int]]:
+        return sorted(points, key=lambda p: p[0] ** 2 + p[1] ** 2)[:k]
 ```
 
 **O(n log n)**: about 10^4 * 14 steps at the max size, which passes. The heap version is **O(n log k)**, better when k is much smaller than n, and it works even if points arrive as a stream.""",
@@ -1279,9 +1295,11 @@ Tiny example: shirts [1, 4], pants [2, 3], k = 2. Sums: 1+2 = 3, 1+3 = 4, 4+2 = 
         brute="""Build every pair, sort by sum, keep k:
 
 ```python
-allp = [[u, v] for u in shirts for v in pants]
-allp.sort(key=lambda p: p[0] + p[1])
-return allp[:k]
+class Solution:
+    def cheapest_outfits(self, shirts: List[int], pants: List[int], k: int) -> List[List[int]]:
+        allp = [[u, v] for u in shirts for v in pants]
+        allp.sort(key=lambda p: p[0] + p[1])
+        return allp[:k]
 ```
 
 With 1000 prices in each list that is 10^6 pairs and a sort of 10^6 items (about 2 * 10^7 steps), plus a lot of memory, even when k is 3.""",
@@ -1322,7 +1340,28 @@ Three outfits taken: `[[1, 2], [1, 3], [4, 2]]`.""",
         restate="""You have a bag of jobs labeled with letters. Each job takes 1 time unit. Two jobs with the same letter must be at least n units apart (other letters or idle time can fill the gap). Find the shortest total time.
 
 Tiny example: jobs X, X, X with n = 3. You must wait 3 units between Xs: X _ _ _ X _ _ _ X, so 9 units.""",
-        brute="""Try every order of the jobs, insert the idle time each order forces, and keep the best. With m jobs that is up to m! orders: 10! is already 3.6 million, and the limit is 10^4 jobs. Hopeless.""",
+        brute="""Try every order of the jobs, insert the idle time each order forces, and keep the best. With m jobs that is up to m! orders: 10! is already 3.6 million, and the limit is 10^4 jobs. Hopeless.
+
+In code:
+
+```python
+class Solution:
+    def least_time(self, jobs: List[str], n: int) -> int:
+        best = inf
+        for order in permutations(jobs):
+            last_run = {}  # job -> the time slot it last ran in
+            time = 0
+            for job in order:
+                if job in last_run:
+                    # idle until n slots have passed since this job last ran
+                    time = max(time, last_run[job] + n + 1)
+                last_run[job] = time
+                time += 1
+            best = min(best, time)
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Only the **count** of each letter matters. Greedy rule: at every time unit, run the ready letter with the **most jobs left**. The letter with the biggest pile is the one most likely to force idle time at the end, so you want to chip away at it as early as possible.
 
 "The one with the most left, every step, while things change" means a **max-heap** (negated counts, from the lesson). Letters that just ran wait in a **queue** until their cooldown ends, then go back in the heap.""",
@@ -1371,7 +1410,38 @@ Both the heap and the queue are empty, so the answer is **7**.""",
 Tiny example: user 1 posts 11, follows user 2, who posts 22. User 1's feed is [22, 11].""",
         brute="""Keep one global list of every post in time order. For a feed, walk it backwards and keep posts by the user or their followees until you have 10.
 
-This is **O(total posts)** per feed request in the worst case (if the user follows nobody who posts). With 3 * 10^4 calls it could be about 10^8 to 10^9 steps. It is a reasonable first answer, and it is exactly what the brute force in this problem does.""",
+This is **O(total posts)** per feed request in the worst case (if the user follows nobody who posts). With 3 * 10^4 calls it could be about 10^8 to 10^9 steps. It is a reasonable first answer, and it is exactly what the brute force in this problem does.
+
+In code:
+
+```python
+class MiniFeed:
+    def __init__(self):
+        self.posts = []      # (user_id, post_id), oldest first
+        self.following = {}  # user_id -> set of users they follow
+
+    def post(self, user_id: int, post_id: int) -> None:
+        self.posts.append((user_id, post_id))
+
+    def get_feed(self, user_id: int) -> List[int]:
+        people = self.following.get(user_id, set()) | {user_id}
+        feed = []
+        for author, post_id in reversed(self.posts):  # newest first, over every post
+            if author in people:
+                feed.append(post_id)
+                if len(feed) == 10:
+                    break
+        return feed
+
+    def follow(self, a: int, b: int) -> None:
+        if a not in self.following:
+            self.following[a] = set()
+        self.following[a].add(b)
+
+    def unfollow(self, a: int, b: int) -> None:
+        if a in self.following:
+            self.following[a].discard(b)  # discard: no error if b isn't there
+```""",
         insight="""Each user's posts are **already sorted by time** (we append as they come). The feed is the first 10 items of **merging several sorted lists**, one per followed user. That is the same merge pattern as the k smallest pairs problem: put each list's newest post in a heap, pop the newest overall, and push the next older post from the same list.
 
 Two supporting ideas: a **global counter** as a timestamp, so posts from different users can be compared, and a **set** per user for follows (O(1) add and remove, no duplicates).""",
@@ -1436,8 +1506,19 @@ Tiny example: 4, then 10, then 1. Medians: 4.0, then 7.0 (average of 4 and 10), 
         brute="""Keep a list, sort it when asked:
 
 ```python
-self.a.append(num)            # add: O(1)
-s = sorted(self.a)            # find_median: O(n log n)
+class MedianTracker:
+    def __init__(self):
+        self.a = []
+
+    def add_num(self, num: int) -> None:
+        self.a.append(num)
+
+    def find_median(self) -> float:
+        s = sorted(self.a)  # sorts everything again on every call
+        n = len(s)
+        if n % 2 == 1:
+            return float(s[n // 2])
+        return (s[n // 2 - 1] + s[n // 2]) / 2
 ```
 
 With 5 * 10^4 calls, sorting up to 5 * 10^4 items each time is around 10^10 steps. Keeping the list sorted with `insort` makes the median O(1) but each insert O(n) because the list shifts items, still about 10^9 in the worst case.""",
@@ -1488,8 +1569,22 @@ Tiny example: k = 1, w = 0, one project needing 1 dollar. You can't afford it, s
         brute="""Each round, scan every project, find the most profitable affordable one not done yet, and take it:
 
 ```python
-for _ in range(k):
-    best = max(affordable unused projects by profit)
+class Solution:
+    def max_capital(self, k: int, w: int, profits: List[int], capital: List[int]) -> int:
+        n = len(profits)
+        used = [False] * n
+        for _ in range(k):
+            best = -1  # index of the best project found this round
+            for j in range(n):  # scan every project
+                if used[j] or capital[j] > w:  # already done, or can't afford it
+                    continue
+                if best == -1 or profits[j] > profits[best]:
+                    best = j
+            if best == -1:  # nothing affordable is left
+                break
+            used[best] = True
+            w += profits[best]
+        return w
 ```
 
 That is **O(k * n)**: with k = n = 10^5, about 10^10 steps. Trying every subset or order of projects would be even worse (2^n).""",

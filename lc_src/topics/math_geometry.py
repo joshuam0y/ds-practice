@@ -1254,7 +1254,15 @@ LEARN = {
 Tiny example: 121 backward is 121, so True. 12 backward is 21, so False.""",
         brute="""`return str(x) == str(x)[::-1]`. Turn it into text and compare with its reverse.
 
-This is already O(number of digits), which is optimal. The catch is the follow-up "without converting to a string", which tests whether you can pull digits out with math. That skill is reused in many problems (reverse an integer, add digits, happy numbers).""",
+This is already O(number of digits), which is optimal. The catch is the follow-up "without converting to a string", which tests whether you can pull digits out with math. That skill is reused in many problems (reverse an integer, add digits, happy numbers).
+
+In code:
+
+```python
+class Solution:
+    def is_mirror(self, x: int) -> bool:
+        return str(x) == str(x)[::-1]
+```""",
         insight="""The digit tools from the lesson: `x % 10` is the last digit, `x // 10` removes it, and `rev = rev * 10 + digit` appends a digit to a number being built. Reversing a number is just a loop of those three. Negative numbers are never mirrors because of the minus sign.""",
         trace="""Example 1: x = 2442, original = 2442.
 
@@ -1274,7 +1282,11 @@ Tiny example: [1, 9] is 19; plus one is 20, so [2, 0].""",
         brute="""Glue the digits into an int, add 1, split it back:
 
 ```python
-int(''.join(map(str, digits))) + 1
+class Solution:
+    def plus_one(self, digits: List[int]) -> List[int]:
+        number = int("".join(map(str, digits)))  # [1, 2, 9] -> "129" -> 129
+        number += 1
+        return [int(ch) for ch in str(number)]   # 130 -> "130" -> [1, 3, 0]
 ```
 
 In Python that works (ints are unbounded), but in most languages 100 digits overflows any integer type, which is why the problem stores digits in a list. Interviewers want the digit-by-digit version, which is O(n) anyway.""",
@@ -1291,7 +1303,22 @@ In Python that works (ints are unbounded), but in most languages 100 digits over
 Tiny example: 10 -> 1 + 0 = 1, so True.""",
         brute="""Just follow the chain for, say, 1000 steps and hope it reached 1.
 
-That guesses a cutoff instead of knowing when to stop. It happens to work here, but an interviewer will ask "how do you know 1000 is enough?". We want a stopping rule that is always correct.""",
+That guesses a cutoff instead of knowing when to stop. It happens to work here, but an interviewer will ask "how do you know 1000 is enough?". We want a stopping rule that is always correct.
+
+In code:
+
+```python
+class Solution:
+    def reaches_one(self, n: int) -> bool:
+        for _ in range(1000):  # a guess: surely 1000 steps is enough
+            if n == 1:
+                return True
+            total = 0
+            for ch in str(n):
+                total += int(ch) ** 2
+            n = total
+        return False
+```""",
         insight="""Values drop fast (each digit adds at most 81), so the chain lives among small numbers and must either reach 1 or **repeat a value**. A repeat means a loop forever. "Have I seen this before?" is a set lookup, the cycle tool from the lesson.""",
         trace="""Example 1: n = 23.
 
@@ -1311,8 +1338,16 @@ Tiny example: 5! = 120, one zero.""",
         brute="""Compute n! and count trailing zeros.
 
 ```python
-f = math.factorial(n)
-while f % 10 == 0: f //= 10; count += 1
+class Solution:
+    def factorial_zeros(self, n: int) -> int:
+        f = 1
+        for i in range(2, n + 1):  # compute n!
+            f *= i
+        count = 0
+        while f % 10 == 0:  # strip zeros off the end
+            f //= 10
+            count += 1
+        return count
 ```
 
 10000! has about 35,000 digits. Multiplying numbers that size is slow, and in most languages it overflows instantly. There's a far smarter way.""",
@@ -1334,11 +1369,19 @@ Tiny example: 2^3 = 8, and 2^-1 = 0.5.""",
         brute="""Multiply x by itself n times.
 
 ```python
-r = 1.0
-for _ in range(n): r *= x
+class Solution:
+    def power(self, x: float, n: int) -> float:
+        r = 1.0
+        for _ in range(abs(n)):
+            r *= x
+        if n < 0:  # a negative power is 1 divided by the positive one
+            return 1 / r
+        return r
 ```
 
-O(n). With n up to 2^31 (about 2 x 10^9) that's billions of multiplications.""",
+O(n). With n up to 2^31 (about 2 x 10^9) that's billions of multiplications.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Halve the exponent: x^10 = (x^2)^5, and x^5 = x * x^4. So square the base and halve n each step, and whenever n is odd, set one copy of x aside into the result. n shrinks by half each time, so only about log2(n) steps: 31 for the largest input. Negative n: use 1/x and -n. This is `fast_pow` from the lesson template.""",
         trace="""Example 1: x = 3.0, n = 4.
 
@@ -1357,7 +1400,15 @@ Return 81.0.""",
 Tiny example: "12" x "3" = "36".""",
         brute="""`str(int(a) * int(b))` is not allowed (the point is to pretend the numbers are too big for built-in types).
 
-A "manual" brute force: add `a` to itself `b` times as strings. With b up to 10^200, that's never finishing.""",
+A "manual" brute force: add `a` to itself `b` times as strings. With b up to 10^200, that's never finishing.
+
+The shortcut in code (correct, but it breaks the rule):
+
+```python
+class Solution:
+    def multiply_strings(self, a: str, b: str) -> str:
+        return str(int(a) * int(b))
+```""",
         insight="""Do grade-school long multiplication. Every digit of `a` times every digit of `b`: that's O(m x n) single-digit products, at most 200 x 200 = 40,000. Where does each product go? If `a` has digit i and `b` has digit j (counting from the left), their product lands in slot `i + j + 1` of an array of `m + n` digits, and the carry goes to slot `i + j`. The lesson's digit tools: `% 10` keeps the digit, `// 10` is the carry.""",
         trace="""Example 1: a = "12", b = "34". res has 4 slots: [0, 0, 0, 0].
 
@@ -1376,7 +1427,22 @@ Join "0408", strip the leading zero: "408".""",
 Tiny example: [[1, 2], [3, 4]] becomes [[3, 1], [4, 2]].""",
         brute="""Build a new grid: `new[c][n - 1 - r] = matrix[r][c]` for every cell, then copy it back.
 
-That's O(n^2) time, which is already optimal, but it uses O(n^2) extra memory. The problem asks for in place (O(1) extra), so we need a smarter order of swaps.""",
+That's O(n^2) time, which is already optimal, but it uses O(n^2) extra memory. The problem asks for in place (O(1) extra), so we need a smarter order of swaps.
+
+In code:
+
+```python
+class Solution:
+    def rotate(self, matrix: List[List[int]]) -> None:
+        n = len(matrix)
+        new = [[0] * n for _ in range(n)]
+        for r in range(n):
+            for c in range(n):
+                new[c][n - 1 - r] = matrix[r][c]
+        for r in range(n):  # copy it back into the original grid
+            for c in range(n):
+                matrix[r][c] = new[r][c]
+```""",
         insight="""A clockwise turn sends (r, c) to (c, n - 1 - r). Break it into two in-place moves from the lesson:
 
 1. **Transpose:** (r, c) -> (c, r). Swap across the main diagonal.
@@ -1396,7 +1462,28 @@ Both are just swaps, so no second grid is needed.""",
 Tiny example: [[1, 2], [3, 4]] gives [1, 2, 4, 3].""",
         brute="""Simulate walking: keep a direction, turn right whenever you'd hit the edge or a visited cell, and remember visited cells in a second grid.
 
-That's O(m x n), already optimal, but it needs an extra visited grid and fiddly turning logic. The boundary version is cleaner and uses no extra grid.""",
+That's O(m x n), already optimal, but it needs an extra visited grid and fiddly turning logic. The boundary version is cleaner and uses no extra grid.
+
+In code:
+
+```python
+class Solution:
+    def spiral_order(self, matrix: List[List[int]]) -> List[int]:
+        m, n = len(matrix), len(matrix[0])
+        seen = [[False] * n for _ in range(m)]
+        directions = [(0, 1), (1, 0), (0, -1), (-1, 0)]  # right, down, left, up
+        r, c, d = 0, 0, 0
+        out = []
+        for _ in range(m * n):
+            out.append(matrix[r][c])
+            seen[r][c] = True
+            nr, nc = r + directions[d][0], c + directions[d][1]
+            if not (0 <= nr < m and 0 <= nc < n) or seen[nr][nc]:
+                d = (d + 1) % 4  # blocked, so turn right
+                nr, nc = r + directions[d][0], c + directions[d][1]
+            r, c = nr, nc
+        return out
+```""",
         insight="""Keep four walls for the part you haven't read: `top`, `bottom`, `left`, `right` (the lesson's spiral template). Read one side, then move that wall inward. When walls cross, you're done. The only trap: after the top row and right column, re-check that a row (`top <= bottom`) and a column (`left <= right`) still exist before reading the bottom and left sides.""",
         trace="""Example 1: 3 x 4 grid [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]].
 
@@ -1419,7 +1506,23 @@ Walls crossed. Result [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7].""",
 Tiny example: [[1, 0], [2, 3]] becomes [[0, 0], [2, 0]].""",
         brute="""Copy the grid. For every 0 in the copy, zero its row and column in the original.
 
-The copy costs O(rows x cols) extra space, and if a row and column each have many zeros you redo work: O(rows x cols x (rows + cols)) time in the worst case.""",
+The copy costs O(rows x cols) extra space, and if a row and column each have many zeros you redo work: O(rows x cols x (rows + cols)) time in the worst case.
+
+In code:
+
+```python
+class Solution:
+    def spread_zeros(self, matrix: List[List[int]]) -> None:
+        rows, cols = len(matrix), len(matrix[0])
+        old = [row[:] for row in matrix]  # a copy, so new zeros don't spread
+        for r in range(rows):
+            for c in range(cols):
+                if old[r][c] == 0:
+                    for k in range(cols):  # clear the row
+                        matrix[r][k] = 0
+                    for k in range(rows):  # clear the column
+                        matrix[k][c] = 0
+```""",
         insight="""The danger when changing in place is that new zeros look like original ones. The fix from the lesson: **record first, write later**. Pass 1 only notes which rows and columns have a 0 (two sets). Pass 2 zeros any cell whose row or column is in a set. O(rows x cols) time, O(rows + cols) space.""",
         trace="""Example 1: [[1, 2, 3], [4, 0, 6], [7, 8, 9]].
 
@@ -1436,7 +1539,27 @@ Result [[1, 0, 3], [0, 0, 0], [7, 0, 9]].""",
 Tiny example: a lone live cell has 0 live neighbors, so it dies.""",
         brute="""Copy the board, then compute every new cell from the copy.
 
-That's O(rows x cols) time, which is optimal, and O(rows x cols) extra space for the copy. Fine in practice, but the follow-up asks for O(1) extra space.""",
+That's O(rows x cols) time, which is optimal, and O(rows x cols) extra space for the copy. Fine in practice, but the follow-up asks for O(1) extra space.
+
+In code:
+
+```python
+class Solution:
+    def next_tick(self, board: List[List[int]]) -> None:
+        rows, cols = len(board), len(board[0])
+        old = [row[:] for row in board]  # read from the copy, write to the board
+        for r in range(rows):
+            for c in range(cols):
+                live = 0
+                for nr in range(r - 1, r + 2):
+                    for nc in range(c - 1, c + 2):
+                        if (nr, nc) != (r, c) and 0 <= nr < rows and 0 <= nc < cols:
+                            live += old[nr][nc]
+                if live == 3 or (live == 2 and old[r][c] == 1):
+                    board[r][c] = 1
+                else:
+                    board[r][c] = 0
+```""",
         insight="""Cells only use the value 0 or 1, which is bit 0. **Bit 1 is free storage.** So, in one pass, count neighbors using `cell & 1` (the old state, even if bit 1 was already set), and store the next state in bit 1 with `cell |= 2`. In a second pass, `cell >>= 1` moves the next state into place. This is the lesson's "in place with extra state" tool.""",
         trace="""Example 1: a vertical bar [[0, 1, 0], [0, 1, 0], [0, 1, 0]].
 
@@ -1455,7 +1578,29 @@ Result [[0, 0, 0], [1, 1, 1], [0, 0, 0]].""",
 Tiny example: stored (0,0), (0,1), (1,0); query (1,1) -> 1 square.""",
         brute="""For each `count`, try every triple of stored points and check whether they and the query form a square.
 
-With p stored points that's O(p^3) per query. With 3000 points, about 2.7 x 10^10 checks per query. Far too slow.""",
+With p stored points that's O(p^3) per query. With 3000 points, about 2.7 x 10^10 checks per query. Far too slow.
+
+In code:
+
+```python
+class SquareCounter:
+    def __init__(self):
+        self.points = []
+
+    def add(self, point: List[int]) -> None:
+        self.points.append(point)
+
+    def count(self, point: List[int]) -> int:
+        x, y = point
+        total = 0
+        for ax, ay in self.points:          # a: straight above or below the query
+            for bx, by in self.points:      # b: straight left or right of it
+                for cx, cy in self.points:  # c: the corner across from it
+                    lines_up = ax == x and by == y and cx == bx and cy == ay
+                    if lines_up and ay != y and abs(ay - y) == abs(bx - x):
+                        total += 1
+        return total
+```""",
         insight="""A square with the query as one corner is fixed by its **diagonal** corner (x, y): it must be the same distance away in x and y (`|x - qx| == |y - qy|`, not 0). Then the other two corners are forced: (qx, y) and (x, qy). So loop over stored points as the diagonal and multiply the counts of the two forced corners. A dict of point -> count makes those lookups O(1). This uses the lesson's "geometry with integers" idea: exact integer keys, no floats.""",
         trace="""Example 1: add (1,1), (1,4), (4,1); count (4,4).
 
@@ -1474,9 +1619,23 @@ Tiny example: (0,0), (1,1), (2,2), (0,5): three points on y = x, so 3.""",
         brute="""Every pair of points defines a line; for each pair, count how many points are on it.
 
 ```python
-for i, j in pairs:
-    for k in points:
-        if cross_product(i, j, k) == 0: cnt += 1
+class Solution:
+    def most_on_a_line(self, points: List[List[int]]) -> int:
+        n = len(points)
+        if n <= 2:
+            return n
+        best = 2
+        for i in range(n):
+            for j in range(i + 1, n):  # every pair makes a line
+                x1, y1 = points[i]
+                x2, y2 = points[j]
+                count = 0
+                for x, y in points:
+                    # cross product 0 means this point is on the line
+                    if (x2 - x1) * (y - y1) == (y2 - y1) * (x - x1):
+                        count += 1
+                best = max(best, count)
+        return best
 ```
 
 O(n^3). With 300 points that's 2.7 x 10^7 steps, slow in Python, and it does a lot of repeated work.""",

@@ -1056,8 +1056,13 @@ Example in words: \"Step on no pets!\" becomes \"steponnopets\", which is the sa
         brute="""Build the cleaned string, then compare it with its reverse:
 
 ```python
-t = [c.lower() for c in s if c.isalnum()]
-return t == t[::-1]
+class Solution:
+    def is_clean_palindrome(self, s: str) -> bool:
+        t = []
+        for c in s:
+            if c.isalnum():  # keep letters and digits only
+                t.append(c.lower())
+        return t == t[::-1]
 ```
 
 This is actually O(n) time, so it is not slow. The cost is **memory**: it builds two extra copies of the text (O(n) space). Interviewers often ask for O(1) extra space, which needs a different idea.""",
@@ -1095,10 +1100,12 @@ Example in words: in `[1, 3, 4, 6, 8, 11]` with target 10, 4 + 6 = 10, and they 
         brute="""Try every pair:
 
 ```python
-for i in range(len(nums)):
-    for j in range(i + 1, len(nums)):
-        if nums[i] + nums[j] == target:
-            return [i, j]
+class Solution:
+    def pair_with_sum(self, nums: List[int], target: int) -> List[int]:
+        for i in range(len(nums)):
+            for j in range(i + 1, len(nums)):
+                if nums[i] + nums[j] == target:
+                    return [i, j]
 ```
 
 That's about n^2 / 2 pairs. With n = 30,000 that is 450 million checks, far too slow. It also ignores the fact that the list is sorted.""",
@@ -1129,7 +1136,15 @@ Each step throws away one value for good. That's exactly the lesson's `two_point
         restate="""You get a list of single characters. Reverse it, but change the list itself instead of making a new one, and use only a couple of extra variables.
 
 Example in words: `[\"d\", \"a\", \"t\", \"a\"]` must become `[\"a\", \"t\", \"a\", \"d\"]`, in the same list object.""",
-        brute="""The obvious Python answer is `letters[:] = letters[::-1]`. It's O(n) time, which is already optimal, but `letters[::-1]` builds a full copy first, so it uses O(n) extra memory. The task asks for O(1) extra memory, so we need to swap items in place.""",
+        brute="""The obvious Python answer is `letters[:] = letters[::-1]`. It's O(n) time, which is already optimal, but `letters[::-1]` builds a full copy first, so it uses O(n) extra memory. The task asks for O(1) extra memory, so we need to swap items in place.
+
+In code:
+
+```python
+class Solution:
+    def reverse_letters(self, letters: List[str]) -> None:
+        letters[:] = letters[::-1]
+```""",
         insight="""After reversing, position 0 holds what was last, and the last position holds what was first. So the first and last items simply **swap**. Then the second and second to last, and so on. That is the lesson's `two_pointer_template` with both pointers moving inward after every swap.""",
         trace="""Example 1: `[\"d\", \"a\", \"t\", \"a\"]`.
 
@@ -1148,7 +1163,20 @@ Result: `[\"a\", \"t\", \"a\", \"d\"]`.""",
         restate="""Can you find the letters of `small` inside `big`, in order, with gaps allowed? You may skip letters in `big` but never reorder.
 
 Example in words: \"tea\" is hidden in \"theatre\": t (position 0), then e (2), then a (3).""",
-        brute="""Try every way of picking `len(small)` positions out of `big` and check if they spell `small`. With combinations that is \"len(big) choose len(small)\" tries, which explodes: picking 50 positions from 10,000 is an astronomically large number. Hopeless.""",
+        brute="""Try every way of picking `len(small)` positions out of `big` and check if they spell `small`. With combinations that is "len(big) choose len(small)" tries, which explodes: picking 50 positions from 10,000 is an astronomically large number. Hopeless.
+
+In code:
+
+```python
+class Solution:
+    def is_hidden(self, small: str, big: str) -> bool:
+        # every way to pick len(small) positions out of big, in order
+        for positions in combinations(range(len(big)), len(small)):
+            picked = "".join(big[p] for p in positions)
+            if picked == small:
+                return True
+        return False
+```""",
         insight="""Use each letter of `big` as soon as it matches what you need next. Taking the earliest match is always safe: it leaves the most of `big` for the remaining letters. This is the **same direction** two pointer idea from the lesson (like `fast_slow_template`): one pointer walks through `big` every step, the other (`i` in `small`) only moves when it finds a match.""",
         trace="""Example 1: `small = \"tea\"`, `big = \"theatre\"`.
 
@@ -1174,7 +1202,15 @@ Example in words: `[0, 4, 0, 0, 7, 2]` becomes `[4, 7, 2, 0, 0, 0]`.""",
         brute="""Each time you see a zero, `pop` it out and `append` it at the end:
 
 ```python
-for each zero: stock.pop(i); stock.append(0)
+class Solution:
+    def zeros_to_back(self, stock: List[int]) -> None:
+        i = 0
+        for _ in range(len(stock)):  # look at each original item once
+            if stock[i] == 0:
+                stock.pop(i)     # O(n): later items shift left, so don't move i
+                stock.append(0)
+            else:
+                i += 1
 ```
 
 Each `pop(i)` shifts every later item one step left, which is O(n). Doing that for up to n zeros is O(n^2): 10^4 squared is 10^8 shifts. Too slow, and the loop indexes get confusing as the list moves under you.""",
@@ -1200,7 +1236,9 @@ Each `pop(i)` shifts every later item one step left, which is O(n). Doing that f
 
 Example in words: `[-5, -2, 0, 3, 4]` squares to 25, 4, 0, 9, 16, which sorted is `[0, 4, 9, 16, 25]`.""",
         brute="""```python
-return sorted(x * x for x in readings)
+class Solution:
+    def sorted_squares(self, readings: List[int]) -> List[int]:
+        return sorted(x * x for x in readings)
 ```
 
 Short and correct, but sorting is O(n log n). It also ignores that the input is already sorted. The O(n) version is what interviewers want to see.""",
@@ -1231,9 +1269,15 @@ Example in words: \"radxar\" is not a palindrome, but deleting the 'x' gives \"r
         brute="""Check the string, then try deleting each position and check again:
 
 ```python
-for i in range(len(s)):
-    t = s[:i] + s[i+1:]
-    if t == t[::-1]: return True
+class Solution:
+    def almost_palindrome(self, s: str) -> bool:
+        if s == s[::-1]:
+            return True
+        for i in range(len(s)):
+            t = s[:i] + s[i + 1:]  # s without position i
+            if t == t[::-1]:
+                return True
+        return False
 ```
 
 Each try builds and checks a new string in O(n), and there are n tries: O(n^2). For n = 10^5 that's 10^10 steps. Too slow.""",
@@ -1267,7 +1311,17 @@ Example in words: in `[-2, 0, 1, 1, 2, -1]` the groups are {-2, 0, 2}, {-2, 1, 1
         brute="""Three nested loops over all triples, storing sorted triples in a set to remove repeats:
 
 ```python
-for i, j, k in all triples: if sum == 0: found.add(sorted triple)
+class Solution:
+    def zero_sum_triples(self, changes: List[int]) -> List[List[int]]:
+        n = len(changes)
+        found = set()
+        for i in range(n):
+            for j in range(i + 1, n):
+                for k in range(j + 1, n):
+                    if changes[i] + changes[j] + changes[k] == 0:
+                        triple = tuple(sorted([changes[i], changes[j], changes[k]]))
+                        found.add(triple)  # the set ignores repeats
+        return [list(triple) for triple in found]
 ```
 
 That's O(n^3). With n = 1000 it's about 166 million triples, far too slow in Python.""",
@@ -1302,8 +1356,10 @@ Example in words: `[2, 0, 1, 2, 0, 1]` becomes `[0, 0, 1, 1, 2, 2]`.""",
         brute="""Count each color, then rewrite the list:
 
 ```python
-c0, c1, c2 = flags.count(0), flags.count(1), flags.count(2)
-flags[:] = [0]*c0 + [1]*c1 + [2]*c2
+class Solution:
+    def sort_flags(self, flags: List[int]) -> None:
+        c0, c1, c2 = flags.count(0), flags.count(1), flags.count(2)
+        flags[:] = [0] * c0 + [1] * c1 + [2] * c2  # [:] writes into the original list
 ```
 
 This is O(n) and fine in practice, but it takes two passes. The classic follow-up asks for **one pass** with O(1) memory, which needs three pointers.""",
@@ -1342,7 +1398,15 @@ Example in words: in `[2, 7, 3, 6, 4, 1]`, walls 7 (position 1) and 4 (position 
         brute="""Check every pair of walls:
 
 ```python
-for i ...: for j > i: best = max(best, min(h[i], h[j]) * (j - i))
+class Solution:
+    def most_water(self, walls: List[int]) -> int:
+        best = 0
+        for i in range(len(walls)):
+            for j in range(i + 1, len(walls)):
+                height = min(walls[i], walls[j])  # water spills over the shorter wall
+                width = j - i
+                best = max(best, height * width)
+        return best
 ```
 
 O(n^2). With n = 10^5 that's 5 * 10^9 pairs. Too slow.""",
@@ -1374,8 +1438,15 @@ Example in words: `[3, 0, 1, 0, 2]` traps 2 + 1 + 2 = 5 squares: the water level
         brute="""For each position, find the tallest bar on its left and on its right (scanning each time):
 
 ```python
-level = min(max(h[:i+1]), max(h[i:]))
-total += level - h[i]
+class Solution:
+    def trapped_rain(self, heights: List[int]) -> int:
+        total = 0
+        for i in range(len(heights)):
+            tallest_left = max(heights[:i + 1])  # scans everything up to i
+            tallest_right = max(heights[i:])     # scans everything from i on
+            level = min(tallest_left, tallest_right)
+            total += level - heights[i]
+        return total
 ```
 
 Each position scans the whole list: O(n^2). For n = 2 * 10^4 that is 4 * 10^8 steps. Too slow. (Precomputing left-max and right-max arrays makes it O(n) time but O(n) extra space.)""",

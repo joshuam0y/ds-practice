@@ -1249,10 +1249,12 @@ Tiny example: in `[-4, 0, 3, 7, 10, 15]`, the number 7 is at index 3, so the ans
         brute="""Check every position from left to right:
 
 ```python
-for i, x in enumerate(nums):
-    if x == target:
-        return i
-return -1
+class Solution:
+    def find_badge(self, nums: List[int], target: int) -> int:
+        for i, x in enumerate(nums):
+            if x == target:
+                return i
+        return -1
 ```
 
 This is **O(n)**: up to 10^4 checks for the biggest list. That is actually fast enough to pass here, but the problem demands O(log n), and it ignores the most useful fact we were given: the list is **sorted**. Interviewers ask this problem to see whether you use that fact.""",
@@ -1293,10 +1295,12 @@ Tiny example: `[2, 4, 9, 13]` with 5. It belongs between 4 and 9, so the answer 
         brute="""Walk from the left and stop at the first value that is at least the target:
 
 ```python
-for i, x in enumerate(nums):
-    if x >= target:
-        return i
-return len(nums)
+class Solution:
+    def insert_slot(self, nums: List[int], target: int) -> int:
+        for i, x in enumerate(nums):
+            if x >= target:
+                return i
+        return len(nums)
 ```
 
 **O(n)**, up to 10^4 steps. Fine in speed for this size, but the problem asks for O(log n), and the list is sorted, which we are wasting.""",
@@ -1334,10 +1338,12 @@ Tiny example: x = 20. 4 * 4 = 16 fits, 5 * 5 = 25 is too big, so the answer is 4
         brute="""Try r = 0, 1, 2, ... until the square is too big:
 
 ```python
-r = 0
-while (r + 1) * (r + 1) <= x:
-    r += 1
-return r
+class Solution:
+    def floor_root(self, x: int) -> int:
+        r = 0
+        while (r + 1) * (r + 1) <= x:  # is the next number still small enough?
+            r += 1
+        return r
 ```
 
 This takes about sqrt(x) steps. For x near 2^31 that is about 46,000 steps per call: okay-ish, but it is **O(sqrt x)** and does not scale. Binary search needs about 32 steps.""",
@@ -1375,8 +1381,15 @@ Tiny example: `[1, 2, 2, 2, 5, 7]` with target 2. The 2s sit at indexes 1, 2, 3,
         brute="""Scan the whole list and record the first and last match:
 
 ```python
-idx = [i for i, v in enumerate(nums) if v == target]
-return [idx[0], idx[-1]] if idx else [-1, -1]
+class Solution:
+    def sighting_range(self, nums: List[int], target: int) -> List[int]:
+        idx = []
+        for i, v in enumerate(nums):
+            if v == target:
+                idx.append(i)
+        if not idx:
+            return [-1, -1]
+        return [idx[0], idx[-1]]
 ```
 
 **O(n)**. A smarter-looking version, 'binary search for any copy, then walk left and right', is still O(n) when every value is the target (10^5 steps of walking).""",
@@ -1423,7 +1436,13 @@ Tiny example: `[[1, 4, 6], [10, 12, 15], [20, 31, 40]]` with 12: yes, it is in t
         brute="""Check every cell:
 
 ```python
-return any(target in row for row in matrix)
+class Solution:
+    def seat_exists(self, matrix: List[List[int]], target: int) -> bool:
+        for row in matrix:
+            for value in row:
+                if value == target:
+                    return True
+        return False
 ```
 
 **O(rows * cols)**: up to 100 * 100 = 10^4 checks. A middle ground (binary search for the row, then within the row) is O(log rows + log cols), already optimal, but there is a simpler way to see it.""",
@@ -1464,7 +1483,9 @@ Tiny example: `[1, 3, 2, 1]`. Index 1 (value 3) is bigger than 1 and 2, so retur
         brute="""Check each index against its neighbors, or just return the index of the maximum (the highest point is always a summit):
 
 ```python
-return nums.index(max(nums))
+class Solution:
+    def any_summit(self, nums: List[int]) -> int:
+        return nums.index(max(nums))
 ```
 
 **O(n)**, at most 1000 steps here, so it would pass, but the problem asks for O(log n).""",
@@ -1503,7 +1524,13 @@ Phrase it as 'first index where the trail goes down', which is **Template 2**.""
 
 Tiny example: `[5, 8, 9, 1, 3]` was `[1, 3, 5, 8, 9]` rotated. The smallest is 1.""",
         brute="""```python
-return min(nums)
+class Solution:
+    def lowest_reading(self, nums: List[int]) -> int:
+        best = nums[0]
+        for x in nums:
+            if x < best:
+                best = x
+        return best
 ```
 
 **O(n)**: it looks at every value. It works, but the problem wants O(log n), and the data is almost sorted, which we should use.""",
@@ -1543,7 +1570,12 @@ That is **Template 2**: `hi = mid` when the minimum could be mid, `lo = mid + 1`
 
 Tiny example: `[6, 7, 9, 0, 2, 4]` with 2: it is at index 4.""",
         brute="""```python
-return nums.index(target) if target in nums else -1
+class Solution:
+    def find_track(self, nums: List[int], target: int) -> int:
+        for i in range(len(nums)):
+            if nums[i] == target:
+                return i
+        return -1
 ```
 
 **O(n)**, a full scan. The problem demands O(log n).
@@ -1590,13 +1622,21 @@ Tiny example: piles `[3, 6, 7, 11]`, 8 hours. Speed 4 takes 1 + 2 + 2 + 3 = 8 ho
         brute="""Try every speed from 1 up and return the first that fits:
 
 ```python
-k = 1
-while sum(ceil(p / k) for p in piles) > hours:
-    k += 1
-return k
+class Solution:
+    def slowest_speed(self, piles: List[int], hours: int) -> int:
+        k = 1
+        while True:
+            total = 0
+            for p in piles:
+                total += ceil(p / k)  # hours needed for this pile at speed k
+            if total <= hours:
+                return k
+            k += 1
 ```
 
-Each check is O(n), and there can be up to 10^9 speeds, so this is **O(n * max(piles))**: 10^4 * 10^9 = 10^13 steps. Far too slow.""",
+Each check is O(n), and there can be up to 10^9 speeds, so this is **O(n * max(piles))**: 10^4 * 10^9 = 10^13 steps. Far too slow.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The phrase **'smallest speed that works'** is the signal for **binary search on the answer**. Feasibility is monotonic: if speed k finishes in time, any faster speed does too, so the answers look like False...False, True...True. Use **Template 2** over speeds 1..max(piles) (eating faster than the biggest pile never helps). Each check costs O(n), and we need only about 30 checks.""",
         trace="""Example 1: `piles = [3, 6, 7, 11]`, `hours = 8`.
 
@@ -1633,10 +1673,21 @@ Tiny example: `[4, 2, 7, 3, 5, 1]` in 3 days. Capacity 9 works: [4, 2], [7], [3,
         brute="""Try capacities from `max(weights)` upward, simulating the days each time:
 
 ```python
-cap = max(weights)
-while days_needed(cap) > days:
-    cap += 1
-return cap
+class Solution:
+    def smallest_capacity(self, weights: List[int], days: int) -> int:
+        def days_needed(cap):
+            used, load = 1, 0
+            for w in weights:
+                if load + w > cap:  # doesn't fit today, so start a new day
+                    used += 1
+                    load = 0
+                load += w
+            return used
+
+        cap = max(weights)  # must at least fit the heaviest item
+        while days_needed(cap) > days:
+            cap += 1
+        return cap
 ```
 
 Capacities can range up to sum(weights), about 2.5 * 10^7, and each check is O(n) with n up to 5 * 10^4: around 10^12 steps. Too slow.""",
@@ -1682,11 +1733,19 @@ Tiny example: set theme = dark at time 2, then get theme at time 3 gives "dark";
         brute="""Store every set in one big list and scan it on each get:
 
 ```python
-best = ""
-for k, v, t in log:
-    if k == key and t <= timestamp:
-        best = v
-return best
+class VersionStore:
+    def __init__(self):
+        self.log = []  # every set ever made, oldest first
+
+    def set(self, key: str, value: str, timestamp: int) -> None:
+        self.log.append((key, value, timestamp))
+
+    def get(self, key: str, timestamp: int) -> str:
+        best = ""
+        for k, v, t in self.log:  # scans everything
+            if k == key and t <= timestamp:
+                best = v  # later entries are newer, so keep the last match
+        return best
 ```
 
 Each get is **O(total sets)**. With 2 * 10^5 calls that is up to about 10^10 steps in the worst case. Too slow.""",
@@ -1729,9 +1788,13 @@ Tiny example: `[1, 4]` and `[2]` together are `[1, 2, 4]`, so the median is 2.0.
         brute="""Merge (or just sort) everything and pick the middle:
 
 ```python
-v = sorted(first + second)
-n = len(v)
-return float(v[n // 2]) if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+class Solution:
+    def combined_median(self, first: List[int], second: List[int]) -> float:
+        v = sorted(first + second)
+        n = len(v)
+        if n % 2 == 1:
+            return float(v[n // 2])  # odd count: one middle value
+        return (v[n // 2 - 1] + v[n // 2]) / 2  # even count: average of the two middle values
 ```
 
 This is **O((m + n) log(m + n))**, or O(m + n) with a two-pointer merge. That is fast in practice for 2000 values, but the problem asks for **O(log(min(m, n)))**, which needs a different idea.""",

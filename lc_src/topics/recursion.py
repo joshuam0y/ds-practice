@@ -619,10 +619,11 @@ Tiny example: `"abc"` becomes `"cba"`.""",
     brute="""The most obvious recursive version peels off the first character and puts it at the end:
 
 ```python
-def rev(s):
-    if s == "":
-        return ""
-    return rev(s[1:]) + s[0]
+class Solution:
+    def reverse_text(self, s: str) -> str:
+        if s == "":
+            return ""
+        return self.reverse_text(s[1:]) + s[0]  # s[1:] copies the rest of the string
 ```
 
 It is correct, but every call makes a new slice `s[1:]` and a new joined string, each O(n). Over n calls that is **O(n^2)** time and memory copying. For a string of 10^4 characters that is about 10^8 character copies.""",
@@ -672,12 +673,18 @@ Tiny example: base 3, exp 4: 3 * 3 * 3 * 3 = 81, and 81 mod 1,000,000,007 is 81.
     brute="""Multiply `exp` times:
 
 ```python
-result = 1
-for _ in range(exp):
-    result = result * base % MOD
+class Solution:
+    def fast_power(self, base: int, exp: int) -> int:
+        MOD = 1_000_000_007
+        result = 1
+        for _ in range(exp):
+            result = result * base % MOD
+        return result
 ```
 
-That is **O(exp)**. With exp = 10^9, Python would need a billion multiplications, roughly a minute or more. Way too slow.""",
+That is **O(exp)**. With exp = 10^9, Python would need a billion multiplications, roughly a minute or more. Way too slow.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
     insight="""Use the halving trick from the Big-O lesson. Powers split in half:
 
 - If exp is even: `base^exp = (base^(exp/2))^2`.
@@ -728,13 +735,21 @@ Tiny example: a 2 by 2 grid has 2 routes: right then down, or down then right.""
     brute="""Plain recursion: from cell `(r, c)`, the routes are "routes after moving right" plus "routes after moving down".
 
 ```python
-def go(r, c):
-    if r >= rows or c >= cols: return 0
-    if (r, c) == (rows - 1, cols - 1): return 1
-    return go(r, c + 1) + go(r + 1, c)
+class Solution:
+    def count_routes(self, rows: int, cols: int) -> int:
+        def go(r, c):
+            if r >= rows or c >= cols:  # walked off the grid
+                return 0
+            if (r, c) == (rows - 1, cols - 1):  # reached the goal: one route
+                return 1
+            return go(r, c + 1) + go(r + 1, c)
+
+        return go(0, 0)
 ```
 
-It is correct, but the same cells get recomputed over and over (like naive Fibonacci in the lesson). The number of calls grows roughly like the answer itself, which is **exponential**: a 17 by 17 grid has over 600 million routes, so this would make hundreds of millions of calls.""",
+It is correct, but the same cells get recomputed over and over (like naive Fibonacci in the lesson). The number of calls grows roughly like the answer itself, which is **exponential**: a 17 by 17 grid has over 600 million routes, so this would make hundreds of millions of calls.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
     insight="""Notice that `go(r, c)` only depends on `r` and `c`, and there are only `rows * cols` different cells. The slowness comes from **overlapping subproblems**: `go(1, 1)` is reached from both `(0, 1)` and `(1, 0)`.
 
 Fix it with **memoization** from the lesson: decorate the helper with `@cache` so each `(r, c)` is computed once and then looked up. Now there are at most `rows * cols` real computations, each O(1): **O(rows * cols)** time and space.""",
@@ -805,7 +820,24 @@ for x in items:
         out.append(x)
 ```
 
-You would need one extra loop for every level of nesting, and the depth is unknown. That is the sign that a fixed number of loops cannot solve it. (The efficient answer is O(total items), so the problem is about correctness, not speed.)""",
+You would need one extra loop for every level of nesting, and the depth is unknown. That is the sign that a fixed number of loops cannot solve it. (The efficient answer is O(total items), so the problem is about correctness, not speed.)
+
+A version that does work repeats that one-level loop until nothing is nested. It copies the whole list once per level, so very deep nesting makes it slow:
+
+```python
+class Solution:
+    def flatten(self, items: list) -> List[int]:
+        out = items
+        while any(isinstance(x, list) for x in out):  # still something nested?
+            flatter = []
+            for x in out:
+                if isinstance(x, list):
+                    flatter.extend(x)  # opens one level only
+                else:
+                    flatter.append(x)
+            out = flatter
+        return out
+```""",
     insight="""The words **"nested to any depth"** are the classic signal for **recursion**: an inner list is a smaller version of the whole problem.
 
 - **Base case:** the item is a number, so append it.

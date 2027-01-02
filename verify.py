@@ -657,6 +657,10 @@ def check_lc():
             slim = json.dumps({k: p.get(k) for k in ("fn", "params", "ret", "design", "adapter", "checker", "compare", "inplace")})
             cases = [(e["args"], e["expected"]) for e in p["examples"]] + [(c["args"], c["expected"]) for c in p["tests"]]
             n_tests += len(cases)
+            n_ex = len(p["examples"])
+            for e in lc_build.check_learn_brute(p, [(a, x, i < n_ex) for i, (a, x) in enumerate(cases)],
+                                                lambda code, a, x: json.loads(judge(code, slim, json.dumps(a), json.dumps(x)))):
+                problem(where, e)
             starter_failed = False
             for args, expected in cases:
                 a, e = json.dumps(args), json.dumps(expected)

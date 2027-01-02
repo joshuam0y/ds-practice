@@ -1879,13 +1879,21 @@ _LEARN = {
         brute="""Recursively try right and down from every cell:
 
 ```python
-def go(r, c):
-    if r == m - 1 and c == n - 1: return 1
-    if r >= m or c >= n: return 0
-    return go(r + 1, c) + go(r, c + 1)
+class Solution:
+    def count_routes(self, m: int, n: int) -> int:
+        def go(r, c):
+            if r == m - 1 and c == n - 1:  # reached the goal: one route
+                return 1
+            if r >= m or c >= n:  # walked off the grid
+                return 0
+            return go(r + 1, c) + go(r, c + 1)
+
+        return go(0, 0)
 ```
 
-The number of calls is about the number of routes itself, which for 18 x 18 is over 2 billion. Exponential.""",
+The number of calls is about the number of routes itself, which for 18 x 18 is over 2 billion. Exponential.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The **last move** into a cell came from above or from the left, and those two groups of routes never overlap, so `routes(r, c) = routes(r - 1, c) + routes(r, c - 1)`. Only m x n different cells exist, so a table computes each once. A grid + "only right or down" + "how many" is the classic 2-D DP signal. The lesson's "three ways" section uses this exact problem.""",
         trace=_trace_routes(3, 4),
         chunks=_chunks(_sol("dp2-grid-routes"), [
@@ -1898,7 +1906,26 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
     ),
     "dp2-grid-routes-blocked": dict(
         restate="Same robot and moves, but some cells are closed (1). Count the routes that never touch a closed cell. In: a 0/1 grid. Out: a count. Tiny example: `[[0, 1], [0, 0]]` has 1 route (down, right).",
-        brute="""Recursively explore right and down, stopping at closed cells. In an open 40 x 40 grid that is about 10^22 routes to walk one by one: exponential and hopeless.""",
+        brute="""Recursively explore right and down, stopping at closed cells. In an open 40 x 40 grid that is about 10^22 routes to walk one by one: exponential and hopeless.
+
+In code:
+
+```python
+class Solution:
+    def count_open_routes(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def go(r, c):
+            if r >= rows or c >= cols or grid[r][c] == 1:  # off the grid, or closed
+                return 0
+            if r == rows - 1 and c == cols - 1:
+                return 1
+            return go(r + 1, c) + go(r, c + 1)
+
+        return go(0, 0)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Same recurrence as the open grid, plus one rule: a closed cell has **0 routes**. The 0 then flows into its neighbors automatically, so walls block everything behind them. Read neighbors only if they exist (on the edges one of them is missing).""",
         trace=_trace_blocked([[0, 0, 0], [0, 1, 0], [0, 0, 0]]),
         chunks=_chunks(_sol("dp2-grid-routes-blocked"), [
@@ -1913,7 +1940,26 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
     ),
     "dp2-cheapest-grid-path": dict(
         restate="Each cell has a toll. Go from top-left to bottom-right moving right or down, paying every cell you visit. Find the cheapest total. In: a grid of tolls. Out: a number. Tiny example: one row `[3, 2, 9]` costs 14.",
-        brute="""Try every right/down path and add up tolls. A 60 x 60 grid has around 10^34 paths: exponential.""",
+        brute="""Try every right/down path and add up tolls. A 60 x 60 grid has around 10^34 paths: exponential.
+
+In code:
+
+```python
+class Solution:
+    def min_path_cost(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def go(r, c):  # cheapest way from (r, c) to the bottom-right
+            if r >= rows or c >= cols:  # off the grid: never the cheapest
+                return inf
+            if r == rows - 1 and c == cols - 1:
+                return grid[r][c]
+            return grid[r][c] + min(go(r + 1, c), go(r, c + 1))
+
+        return go(0, 0)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The cheapest way into (r, c) came from the **cheaper** of above and left, so `dp[r][c] = min(above, left) + grid[r][c]`. Same table as counting routes, with `min` and `+ toll` instead of `+`. "Minimum cost path" + "right or down" = grid DP.""",
         trace=_trace_minpath([[1, 4, 2], [1, 7, 1], [5, 1, 1]]),
         chunks=_chunks(_sol("dp2-cheapest-grid-path"), [
@@ -1928,7 +1974,22 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
     ),
     "dp2-triangle-descent": dict(
         restate="A number pyramid: walk from the top to the bottom row, each step moving to the same position or one to the right on the next row. Minimize the sum. In: list of rows. Out: smallest sum. Tiny example: `[[1], [2, 3]]` gives 3.",
-        brute="""Try every path: each step branches 2 ways, so 2^(rows - 1) paths. With 200 rows that is 2^199 paths, impossible.""",
+        brute="""Try every path: each step branches 2 ways, so 2^(rows - 1) paths. With 200 rows that is 2^199 paths, impossible.
+
+In code:
+
+```python
+class Solution:
+    def min_descent(self, triangle: List[List[int]]) -> int:
+        def go(k, i):  # cheapest way down from row k, position i
+            if k == len(triangle) - 1:  # last row
+                return triangle[k][i]
+            return triangle[k][i] + min(go(k + 1, i), go(k + 1, i + 1))
+
+        return go(0, 0)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Let best(k, i) = cheapest sum from (k, i) **down to the bottom**. It is the number itself plus the cheaper of the two cells below. Going **bottom-up** means the answer ends in a single cell at the top, and one list (the row below) is enough. "Minimum path" + "adjacent choices on the next row" = DP.""",
         trace=_trace_triangle([[3], [6, 2], [1, 9, 8], [5, 4, 7, 2]]),
         chunks=_chunks(_sol("dp2-triangle-descent"), [
@@ -1941,7 +2002,29 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
     ),
     "dp2-shared-subsequence": dict(
         restate="Find the longest sequence of letters that appears in order (gaps allowed) in both strings. Return its length. Tiny example: 'data' and 'math' share 'at', length 2.",
-        brute="""List every subsequence of `a` (2^m of them) and check whether each is a subsequence of `b`. At 150 letters, 2^150 is astronomically large.""",
+        brute="""List every subsequence of `a` (2^m of them) and check whether each is a subsequence of `b`. At 150 letters, 2^150 is astronomically large.
+
+In code:
+
+```python
+class Solution:
+    def lcs_length(self, a: str, b: str) -> int:
+        def is_subsequence(small, big):
+            i = 0
+            for ch in big:
+                if i < len(small) and ch == small[i]:
+                    i += 1
+            return i == len(small)
+
+        best = 0
+        for mask in range(1 << len(a)):  # every subsequence of a
+            picked = [a[i] for i in range(len(a)) if mask >> i & 1]
+            if is_subsequence(picked, b):
+                best = max(best, len(picked))
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Look at the **last letters** of the two prefixes. If they match, both join the answer (diagonal + 1). If not, one of them is unused: drop a's (above) or b's (left), take the max. Two strings + "subsequence" = the classic two-string table from the lesson's template.""",
         trace=_trace_lcs("dance", "cane"),
         chunks=_chunks(_sol("dp2-shared-subsequence"), [
@@ -1955,7 +2038,30 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
     ),
     "dp2-biggest-square": dict(
         restate="In a grid of 0 (rock) and 1 (grass), find the biggest all-grass square and return its area. Tiny example: `[[1, 1], [1, 1]]` gives 4.",
-        brute="""For every top-left corner and every size, check every cell inside: about O((rows x cols) x side^3). At 150 x 150 that is far beyond 10^9 steps.""",
+        brute="""For every top-left corner and every size, check every cell inside: about O((rows x cols) x side^3). At 150 x 150 that is far beyond 10^9 steps.
+
+In code:
+
+```python
+class Solution:
+    def largest_square_area(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def all_ones(r, c, size):  # check every cell of this square
+            for x in range(r, r + size):
+                for y in range(c, c + size):
+                    if grid[x][y] != 1:
+                        return False
+            return True
+
+        best = 0
+        for r in range(rows):  # every top-left corner
+            for c in range(cols):
+                for size in range(1, min(rows - r, cols - c) + 1):  # every size that fits
+                    if all_ones(r, c, size):
+                        best = max(best, size)
+        return best * best
+```""",
         insight="""Let dp at (r, c) be the side of the biggest square whose **bottom-right corner** is (r, c). A k x k square there needs (k - 1)-squares ending above, left and up-left, so `side = 1 + min(up, left, up-left)`. "Largest square" = an 'ending at' grid DP.""",
         trace=_trace_square([[1, 1, 0], [1, 1, 1], [0, 1, 1]]),
         chunks=_chunks(_sol("dp2-biggest-square"), [
@@ -1971,13 +2077,23 @@ The number of calls is about the number of routes itself, which for 18 x 18 is o
         brute="""Recursively decide how many of each coin to use:
 
 ```python
-def go(i, rest):
-    if rest == 0: return 1
-    if i == len(coins) or rest < 0: return 0
-    return go(i, rest - coins[i]) + go(i + 1, rest)
+class Solution:
+    def count_combos(self, amount: int, coins: List[int]) -> int:
+        def go(i, rest):  # ways to make rest using coins[i:]
+            if rest == 0:
+                return 1
+            if i == len(coins) or rest < 0:
+                return 0
+            use_it = go(i, rest - coins[i])  # use this coin, and maybe again
+            move_on = go(i + 1, rest)        # never use this coin again
+            return use_it + move_on
+
+        return go(0, amount)
 ```
 
-Without a memo the same (i, rest) pairs repeat exponentially often.""",
+Without a memo the same (i, rest) pairs repeat exponentially often.
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The state is **(which coin types are allowed, amount left)**: dp[i][a] = dp[i - 1][a] (none of coin i) + dp[i][a - coin] (one more of coin i). Squeeze it into one list by putting the **coin loop outside**, so each combination is built in one fixed coin order and counted once. Amounts go up because coins are unlimited.""",
         trace=_trace_combos(5, [1, 2, 5]),
         chunks=_chunks(_sol("dp2-coin-combos"), [
@@ -1989,7 +2105,20 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-sign-assignments": dict(
         restate="Put + or - in front of each number and add them up. Count the sign choices that hit the target. Tiny example: [1, 1, 1] with target 1 has 3 ways (which one gets the minus).",
-        brute="""Try all sign combinations with recursion: 2^n leaves. For n = 20 that is about a million, borderline in Python, and it doubles with every extra number.""",
+        brute="""Try all sign combinations with recursion: 2^n leaves. For n = 20 that is about a million, borderline in Python, and it doubles with every extra number.
+
+In code:
+
+```python
+class Solution:
+    def count_sign_ways(self, nums: List[int], target: int) -> int:
+        def go(i, total):  # try both signs for every number
+            if i == len(nums):
+                return 1 if total == target else 0
+            return go(i + 1, total + nums[i]) + go(i + 1, total - nums[i])
+
+        return go(0, 0)
+```""",
         insight="""After the first i numbers, only the **running total** matters, not which signs made it. Many sign patterns share a total, so count them together: a dict from total to number of ways, updated one number at a time. This is a 2-D state (index, total) kept one row at a time.""",
         trace=_trace_signs([2, 3, 1], 0),
         chunks=_chunks(_sol("dp2-sign-assignments"), [
@@ -2002,7 +2131,29 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-trade-with-cooldown": dict(
         restate="Buy and sell a stock as often as you like, holding at most one share, but you must rest the day after a sale (no buying). Maximize profit. Tiny example: `[1, 2]`: buy at 1, sell at 2, profit 1.",
-        brute="""Each day choose buy / sell / wait recursively. Three branches per day: up to 3^n paths. With 300 days that is impossible.""",
+        brute="""Each day choose buy / sell / wait recursively. Three branches per day: up to 3^n paths. With 300 days that is impossible.
+
+In code:
+
+```python
+class Solution:
+    def max_profit(self, prices: List[int]) -> int:
+        n = len(prices)
+
+        def go(day, holding):  # best profit from this day on
+            if day >= n:
+                return 0
+            wait = go(day + 1, holding)
+            if holding:
+                sell = prices[day] + go(day + 2, False)  # skip a day after selling
+                return max(wait, sell)
+            buy = -prices[day] + go(day + 1, True)
+            return max(wait, buy)
+
+        return go(0, False)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""At the end of each day you are in one of **three states**: holding, just sold (resting tomorrow), or free. The best profit for each state only depends on yesterday's three values. That is a table dp[day][state]; keeping just yesterday's row gives three variables. Draw the state arrows: free -> hold (buy), hold -> sold (sell), sold -> free (rest).""",
         trace=_trace_cooldown([2, 5, 1, 4, 6]),
         chunks=_chunks(_sol("dp2-trade-with-cooldown"), [
@@ -2014,7 +2165,27 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-edit-steps": dict(
         restate="Fewest single-letter inserts, deletes or replaces to turn word a into word b. Tiny example: 'table' -> 'able' is 1 (delete t).",
-        brute="""Recursively try all three edits whenever letters differ: three branches per step, O(3^(m + n)). For 140-letter words that never finishes.""",
+        brute="""Recursively try all three edits whenever letters differ: three branches per step, O(3^(m + n)). For 140-letter words that never finishes.
+
+In code:
+
+```python
+class Solution:
+    def edit_distance(self, a: str, b: str) -> int:
+        def go(i, j):  # edits to turn a[i:] into b[j:]
+            if i == len(a):
+                return len(b) - j  # insert the rest of b
+            if j == len(b):
+                return len(a) - i  # delete the rest of a
+            if a[i] == b[j]:
+                return go(i + 1, j + 1)
+            delete = go(i + 1, j)
+            insert = go(i, j + 1)
+            replace = go(i + 1, j + 1)
+            return 1 + min(delete, insert, replace)
+
+        return go(0, 0)
+```""",
         insight="""Compare the **last letters** of the two prefixes. Equal: free, copy the diagonal. Different: the last edit was delete (above), insert (left) or replace (diagonal); pay 1 plus the cheapest. The base row and column count pure inserts and deletes. This is the lesson's second visual.""",
         trace=_trace_edit("sun", "snow"),
         chunks=_chunks(_sol("dp2-edit-steps"), [
@@ -2029,7 +2200,30 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-weave-strings": dict(
         restate="Can s3 be formed by mixing all letters of s1 and s2, keeping each one's internal order? Tiny example: 'a' and 'b' weave into 'ab' or 'ba', but not 'aa'.",
-        brute="""At each letter of s3, try taking it from s1 or from s2 (when both match): up to 2^(m + n) choices. With 100-letter strings that is far too many.""",
+        brute="""At each letter of s3, try taking it from s1 or from s2 (when both match): up to 2^(m + n) choices. With 100-letter strings that is far too many.
+
+In code:
+
+```python
+class Solution:
+    def can_weave(self, s1: str, s2: str, s3: str) -> bool:
+        if len(s1) + len(s2) != len(s3):
+            return False
+
+        def go(i, j):  # s1[:i] and s2[:j] are used up
+            k = i + j  # next position in s3
+            if k == len(s3):
+                return True
+            if i < len(s1) and s1[i] == s3[k] and go(i + 1, j):  # take it from s1
+                return True
+            if j < len(s2) and s2[j] == s3[k] and go(i, j + 1):  # take it from s2
+                return True
+            return False
+
+        return go(0, 0)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""After using i letters of s1 and j of s2, you have built exactly s3[:i + j], so **(i, j)** is the whole state. The last letter came from s1 or s2: `dp[i][j] = (dp[i-1][j] and s1[i-1] == s3[i+j-1]) or (dp[i][j-1] and s2[j-1] == s3[i+j-1])`. Two strings consumed in order = two-string table.""",
         trace=_trace_weave("abc", "xy", "axbyc"),
         chunks=_chunks(_sol("dp2-weave-strings"), [
@@ -2043,7 +2237,30 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-longest-climb-in-grid": dict(
         restate="In a grid of heights, find the longest path of cells where each step goes to an up/down/left/right neighbor that is strictly higher. Count cells. Tiny example: `[[4, 4], [4, 4]]` gives 1.",
-        brute="""Start a depth-first search from every cell and explore every uphill path. Paths share huge overlapping tails, so the work can grow exponentially with the grid size.""",
+        brute="""Start a depth-first search from every cell and explore every uphill path. Paths share huge overlapping tails, so the work can grow exponentially with the grid size.
+
+In code:
+
+```python
+class Solution:
+    def longest_climb(self, heights: List[List[int]]) -> int:
+        rows, cols = len(heights), len(heights[0])
+
+        def climb(r, c):  # longest uphill path starting at (r, c)
+            best = 1
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= nr < rows and 0 <= nc < cols and heights[nr][nc] > heights[r][c]:
+                    best = max(best, 1 + climb(nr, nc))
+            return best
+
+        answer = 0
+        for r in range(rows):
+            for c in range(cols):
+                answer = max(answer, climb(r, c))  # recomputes the same tails
+        return answer
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Because every step goes **strictly up**, a hike can never loop. So "longest hike starting at (r, c)" is a clean subproblem: 1 + the best of its higher neighbors. There is no simple row order, so use **top-down memoization** (`@cache`), the first form in the lesson template.""",
         trace=_trace_climb([[1, 2, 3], [6, 5, 4], [7, 8, 9]]),
         chunks=_chunks(_sol("dp2-longest-climb-in-grid"), [
@@ -2058,7 +2275,22 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-count-hidden-copies": dict(
         restate="Count the ways to pick positions in s that spell t in order. Tiny example: s = 'aaa', t = 'aa': pick any 2 of 3 positions, 3 ways.",
-        brute="""Try every set of len(t) positions in s: C(m, n) sets. For s of length 40 and t of length 20 that is 137 billion sets.""",
+        brute="""Try every set of len(t) positions in s: C(m, n) sets. For s of length 40 and t of length 20 that is 137 billion sets.
+
+In code:
+
+```python
+class Solution:
+    def count_copies(self, s: str, t: str) -> int:
+        count = 0
+        for positions in combinations(range(len(s)), len(t)):  # every set of len(t) positions
+            picked = "".join(s[p] for p in positions)
+            if picked == t:
+                count += 1
+        return count
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Look at s's **last letter**: either it is not used (dp[i - 1][j]) or, if it equals t's last letter, it is used for it (dp[i - 1][j - 1]). Counting problems **add** the options. Base: an empty t can be picked in exactly 1 way. Two strings + "number of distinct subsequences" = two-string table.""",
         trace=_trace_copies("bagbag", "bag"),
         chunks=_chunks(_sol("dp2-count-hidden-copies"), [
@@ -2072,7 +2304,28 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-pop-balloons": dict(
         restate="Pop balloons one by one; each pop earns left neighbor x itself x right neighbor (1 past the ends). Choose the order that earns the most. Tiny example: [5] earns 1 x 5 x 1 = 5.",
-        brute="""Try every pop order: n! orders. For 12 balloons that is 479 million orders, each costing O(n) to score.""",
+        brute="""Try every pop order: n! orders. For 12 balloons that is 479 million orders, each costing O(n) to score.
+
+In code:
+
+```python
+class Solution:
+    def max_coins(self, nums: List[int]) -> int:
+        best = 0
+        for order in permutations(range(len(nums))):  # every pop order
+            alive = list(range(len(nums)))
+            coins = 0
+            for balloon in order:
+                p = alive.index(balloon)
+                left = nums[alive[p - 1]] if p > 0 else 1
+                right = nums[alive[p + 1]] if p + 1 < len(alive) else 1
+                coins += left * nums[balloon] * right
+                alive.pop(p)
+            best = max(best, coins)
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Choosing the **first** balloon to pop changes everyone's neighbors. Choosing the **last** balloon k in a range does not: while the rest pop, k separates the left part from the right part, and when k finally pops its neighbors are the range's walls. So `dp[l][r] = max over k of dp[l][k] + vals[l] * vals[k] * vals[r] + dp[k][r]`. This is **interval DP**: fill by range length.""",
         trace=_trace_balloons([2, 4, 3]),
         chunks=_chunks(_sol("dp2-pop-balloons"), [
@@ -2086,7 +2339,32 @@ Without a memo the same (i, rest) pairs repeat exponentially often.""",
     ),
     "dp2-wildcard-pattern": dict(
         restate="Does the pattern match the whole string? '.' is any one letter, and 'x*' means zero or more x's. Tiny example: 'aaa' matches 'a*', but 'ab' does not match 'a'.",
-        brute="""Backtrack: at each 'x*' try using it 0, 1, 2, ... times. Patterns like 'a*a*a*a*c' against 'aaaa...b' make the number of tries explode exponentially.""",
+        brute="""Backtrack: at each 'x*' try using it 0, 1, 2, ... times. Patterns like 'a*a*a*a*c' against 'aaaa...b' make the number of tries explode exponentially.
+
+In code:
+
+```python
+class Solution:
+    def is_match(self, s: str, p: str) -> bool:
+        def go(i, j):  # does s[i:] match p[j:]?
+            if j == len(p):
+                return i == len(s)
+            if j + 1 < len(p) and p[j + 1] == "*":
+                while True:
+                    if go(i, j + 2):  # stop using "x*" here and match the rest
+                        return True
+                    if i < len(s) and p[j] in (s[i], "."):  # let "x*" use one more character
+                        i += 1
+                    else:
+                        return False
+            if i < len(s) and p[j] in (s[i], "."):
+                return go(i + 1, j + 1)
+            return False
+
+        return go(0, 0)
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The answer for (i letters of s, j characters of p) depends only on smaller prefixes. Look at p's **last token**: a plain letter or '.' must match s's last letter (diagonal). A star token 'x*' is either used **zero** times (two columns left) or eats s's last letter and **stays** on the same token (the row above). Two strings compared by prefixes = two-string table.""",
         trace=_trace_regex("aab", "c*a*b"),
         chunks=_chunks(_sol("dp2-wildcard-pattern"), [

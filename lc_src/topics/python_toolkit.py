@@ -618,11 +618,15 @@ Tiny example: `["b", "a", "b", "a"]`. Both appear twice, so the tie-break picks 
     brute="""For each distinct word, count it with `words.count(w)`:
 
 ```python
-best = None
-for w in set(words):
-    c = words.count(w)          # scans the whole list every time
-    if best is None or c > best_c or (c == best_c and w < best):
-        best, best_c = w, c
+class Solution:
+    def top_word(self, words: List[str]) -> str:
+        best = None
+        best_c = 0
+        for w in set(words):
+            c = words.count(w)  # scans the whole list every time
+            if best is None or c > best_c or (c == best_c and w < best):
+                best, best_c = w, c
+        return best
 ```
 
 `words.count` is O(n) and runs once per distinct word, so the worst case (all words different) is **O(n^2)**. For 10^5 words that is 10^10 steps.""",
@@ -664,11 +668,20 @@ Tiny example: accounts `["x", "y", "z"]`, branches `["b", "a", "b"]` gives `[["x
     brute="""For each distinct branch, scan the whole input again to collect its accounts:
 
 ```python
-order = []                                   # branches in first-seen order
-for b in branches:
-    if b not in order:                        # O(n) check on a list
-        order.append(b)
-groups = [[a for a, b2 in zip(accounts, branches) if b2 == b] for b in order]
+class Solution:
+    def group_by_branch(self, accounts: List[str], branches: List[str]) -> List[List[str]]:
+        order = []  # branches in first-seen order
+        for b in branches:
+            if b not in order:  # O(n) check on a list
+                order.append(b)
+        groups = []
+        for b in order:
+            group = []
+            for a, b2 in zip(accounts, branches):  # rescan everything for this branch
+                if b2 == b:
+                    group.append(a)
+            groups.append(group)
+        return groups
 ```
 
 With up to n distinct branches, both the `b not in order` checks and the rescans make this **O(n^2)**.""",
@@ -708,7 +721,9 @@ Tiny example: prices `[4, 1, 4, 2]`, k = 3 gives `[1, 2, 4]`.""",
     brute="""Sort everything and slice:
 
 ```python
-return sorted(prices)[:k]
+class Solution:
+    def k_cheapest(self, prices: List[int], k: int) -> List[int]:
+        return sorted(prices)[:k]
 ```
 
 That is **O(n log n)** and honestly fine for this problem's limits. The interview follow-up is: what if n is huge (or the prices arrive as a stream) and k is small? Then sorting all n values is wasted work, and you only want to keep k values in memory.""",
@@ -767,7 +782,29 @@ LEARN["tk-leaderboard-order"] = dict(
 Tiny example: `("amy", 10, 5)`, `("bo", 10, 3)`, `("cal", 12, 9)` gives `["cal", "bo", "amy"]`: cal has the top score, then bo beats amy on time.""",
     brute="""You could write your own comparison sort (bubble sort with an `if` ladder for the three rules). That is **O(n^2)**, and the `if` ladder is easy to get wrong.
 
-There is no slower "obvious" approach worth worrying about: sorting is the answer. The real challenge is expressing three rules with mixed directions (score descending, time and name ascending) in one clean sort.""",
+There is no slower "obvious" approach worth worrying about: sorting is the answer. The real challenge is expressing three rules with mixed directions (score descending, time and name ascending) in one clean sort.
+
+In code:
+
+```python
+class Solution:
+    def leaderboard(self, names: List[str], scores: List[int], times: List[int]) -> List[str]:
+        order = list(range(len(names)))
+
+        def goes_before(i, j):  # the "if ladder" for the three rules
+            if scores[i] != scores[j]:
+                return scores[i] > scores[j]
+            if times[i] != times[j]:
+                return times[i] < times[j]
+            return names[i] < names[j]
+
+        # bubble sort: swap neighbors that are in the wrong order
+        for end in range(len(order) - 1, 0, -1):
+            for k in range(end):
+                if goes_before(order[k + 1], order[k]):
+                    order[k], order[k + 1] = order[k + 1], order[k]
+        return [names[i] for i in order]
+```""",
     insight="""**"First by, then by, then by"** is the signal for a **tuple sort key** (from the sorting section of the lesson). Python compares tuples one item at a time and only looks at the next item on a tie, which is exactly how tie-breaking rules work.
 
 Mixed directions: `reverse=True` would flip **every** rule. Instead, negate the numeric field you want descending: key `(-score, time, name)`. `sorted` is O(n log n).""",
@@ -816,9 +853,16 @@ Tiny example: times `[1, 5, 9]`, window 4. At 1: just itself (1). At 5: window [
     brute="""For each request, look back through all earlier requests and count those inside the window:
 
 ```python
-out = []
-for i, t in enumerate(times):
-    out.append(sum(1 for s in times[:i + 1] if s >= t - window))
+class Solution:
+    def recent_counts(self, times: List[int], window: int) -> List[int]:
+        out = []
+        for i, t in enumerate(times):
+            count = 0
+            for s in times[:i + 1]:  # look back at every request so far
+                if s >= t - window:
+                    count += 1
+            out.append(count)
+        return out
 ```
 
 That is **O(n^2)**: for 10^5 requests, about 5 * 10^9 checks.""",

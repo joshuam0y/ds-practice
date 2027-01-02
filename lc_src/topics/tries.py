@@ -698,7 +698,27 @@ LEARN = {}
 
 LEARN["trie-basic"] = dict(
     restate="Build a little word index with three actions: add a word, ask whether an exact word was added, and ask whether any added word starts with some letters. Example: after adding 'cart', 'car' is a prefix but not a word.",
-    brute="Keep a Python `set` of words. `insert` and `search` are O(L) (hashing a word of length L). But `starts_with` has to check every stored word: `any(w.startswith(p) for w in words)`, which is O(number of words * L). With 3000 words and 3000 calls, that is millions of character checks for prefix queries alone.",
+    brute="""Keep a Python `set` of words. `insert` and `search` are O(L) (hashing a word of length L). But `starts_with` has to check every stored word: `any(w.startswith(p) for w in words)`, which is O(number of words * L). With 3000 words and 3000 calls, that is millions of character checks for prefix queries alone.
+
+In code:
+
+```python
+class PrefixTree:
+    def __init__(self):
+        self.words = set()
+
+    def insert(self, word: str) -> None:
+        self.words.add(word)
+
+    def search(self, word: str) -> bool:
+        return word in self.words
+
+    def starts_with(self, prefix: str) -> bool:
+        for w in self.words:  # checks every stored word
+            if w.startswith(prefix):
+                return True
+        return False
+```""",
     insight="The word **prefix** in the statement is the signal. Store letters as paths from a root so words with the same start share nodes (the lesson's **trie template**). Then every operation walks one node per letter: O(L), no matter how many words are stored. `search` and `starts_with` share the same walk and differ only in checking the `end` flag.",
     trace="""Example 1: insert 'cart', search 'cart', search 'car', starts_with 'car', insert 'car', search 'car'.
 
@@ -728,7 +748,23 @@ LEARN["trie-basic"] = dict(
 
 LEARN["trie-common-prefix"] = dict(
     restate="Given some words, find the longest beginning that all of them share. If even the first letters differ, return an empty string.",
-    brute="Compare column by column: check letter 0 of every word, then letter 1, and so on until a mismatch or the shortest word ends. That is O(total letters), which is already optimal. The trie version has the same cost; it is here to show what a trie **looks like**: the shared prefix is the unbranched top of the trie.",
+    brute="""Compare column by column: check letter 0 of every word, then letter 1, and so on until a mismatch or the shortest word ends. That is O(total letters), which is already optimal. The trie version has the same cost; it is here to show what a trie **looks like**: the shared prefix is the unbranched top of the trie.
+
+In code:
+
+```python
+class Solution:
+    def shared_prefix(self, words: List[str]) -> str:
+        shortest = min(len(w) for w in words)
+        out = ""
+        for i in range(shortest):
+            letter = words[0][i]
+            for w in words:
+                if w[i] != letter:  # first mismatch ends the shared prefix
+                    return out
+            out += letter
+        return out
+```""",
     insight="Insert every word into a trie. While all words agree, there is exactly one path from the root. The first node with two or more children (the words split) or with a word ending (a word stopped) is where the shared prefix ends.",
     trace="""Example 1: `['shelf', 'shell', 'shed']`.
 
@@ -756,7 +792,31 @@ Answer: 'she'.""",
 
 LEARN["trie-wildcard"] = dict(
     restate="Store words, then answer pattern questions where '.' can be any single letter. The pattern must match a stored word of exactly the same length.",
-    brute="Keep a list of words, and for each search compare the pattern against every word of the same length, letter by letter. That is O(number of words * L) per search. With 10^4 calls and many stored words, this can reach 10^8 steps.",
+    brute="""Keep a list of words, and for each search compare the pattern against every word of the same length, letter by letter. That is O(number of words * L) per search. With 10^4 calls and many stored words, this can reach 10^8 steps.
+
+In code:
+
+```python
+class WildcardDictionary:
+    def __init__(self):
+        self.words = []
+
+    def add_word(self, word: str) -> None:
+        self.words.append(word)
+
+    def search(self, pattern: str) -> bool:
+        for w in self.words:  # compare against every word
+            if len(w) != len(pattern):
+                continue
+            matches = True
+            for a, b in zip(pattern, w):
+                if a != "." and a != b:  # "." matches any letter
+                    matches = False
+                    break
+            if matches:
+                return True
+        return False
+```""",
     insight="Store words in a **trie** (lesson template). A normal letter follows one child. A dot means 'any letter', so try **every** child: that is a small DFS that branches only at dots. With at most 2 dots, the branching stays small.",
     trace="""Example 1: added 'bad' and 'mad'. Search '.ad'.
 
@@ -781,7 +841,37 @@ Search 'b.': b, then '.' tries child a. End of pattern at 'ba', which is not a w
 
 LEARN["trie-board"] = dict(
     restate="A grid of letters and a list of words. A word is found if you can spell it by moving up, down, left, or right between cells, never reusing a cell within one word. Return every word you can find.",
-    brute="For each word separately, start a backtracking search from every cell. Each search can branch 3 ways per letter, so one word costs O(cells * 3^L), and you repeat it for every word: with 3000 words, the same board paths get explored thousands of times.",
+    brute="""For each word separately, start a backtracking search from every cell. Each search can branch 3 ways per letter, so one word costs O(cells * 3^L), and you repeat it for every word: with 3000 words, the same board paths get explored thousands of times.
+
+In code:
+
+```python
+class Solution:
+    def find_words(self, board: List[List[str]], words: List[str]) -> List[str]:
+        rows, cols = len(board), len(board[0])
+
+        def search(r, c, word, i, used):  # can word[i:] be traced starting at (r, c)?
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                return False
+            if (r, c) in used or board[r][c] != word[i]:
+                return False
+            if i == len(word) - 1:
+                return True
+            used.add((r, c))
+            found = (search(r + 1, c, word, i + 1, used) or search(r - 1, c, word, i + 1, used) or
+                     search(r, c + 1, word, i + 1, used) or search(r, c - 1, word, i + 1, used))
+            used.remove((r, c))  # undo, so other paths can use this cell
+            return found
+
+        def on_board(word):
+            for r in range(rows):
+                for c in range(cols):
+                    if search(r, c, word, 0, set()):
+                        return True
+            return False
+
+        return [word for word in words if on_board(word)]  # a fresh search for every word
+```""",
     insight="Search for **all words at once**. Put them in a **trie**, then backtrack from each cell while walking down the trie with each letter. If the current letters are not a prefix of any word (no trie child), stop immediately. The statement's 'list of words' plus 'trace on a grid' is the classic trie-plus-backtracking signal.",
     trace="""Example 2: board `[['a','b'],['c','d']]`, words `['abdc', 'abcd', 'aa']`.
 

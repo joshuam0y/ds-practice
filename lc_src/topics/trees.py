@@ -2392,7 +2392,23 @@ GUIDED = {}
 
 LEARN["tr-mirror"] = dict(
     restate="You get a tree. Flip it like a reflection in a mirror: at **every** node, the left child and right child trade places. Return the same root. Tiny example: root 1 with left 2 and right 3 becomes root 1 with left 3 and right 2.",
-    brute="There is no really slow way here: any correct method must touch every node once to swap its children, so **O(n) is already optimal**. The only choice is how to visit the nodes: recursion (DFS) or a queue (BFS). Both are O(n) time.",
+    brute="""There is no really slow way here: any correct method must touch every node once to swap its children, so **O(n) is already optimal**. The only choice is how to visit the nodes: recursion (DFS) or a queue (BFS). Both are O(n) time.
+
+In code:
+
+```python
+class Solution:
+    def mirror_tree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            if node is None:
+                continue
+            node.left, node.right = node.right, node.left  # swap the children
+            queue.append(node.left)
+            queue.append(node.right)
+        return root
+```""",
     insight="Mirroring a tree = mirror the left subtree, mirror the right subtree, then put them on opposite sides. The subtrees are smaller versions of the same problem, which is exactly the lesson's **DFS template** (base case for `None`, trust the two recursive calls, combine).",
     trace="""Example 1: `[4, 2, 7, 1, 3, 6, 9]`.
 
@@ -2415,7 +2431,27 @@ LEARN["tr-mirror"] = dict(
 
 LEARN["tr-max-depth"] = dict(
     restate="Count how many levels the tree has: the number of nodes on the longest path from the root straight down to a leaf. An empty tree has 0 levels, a single node has 1.",
-    brute="A clumsy way is to list every root-to-leaf path and take the longest. Listing paths copies them around, which can cost O(n^2) on a long chain. Any correct method must look at every node, so **O(n) is the best possible**, and the simple recursion below reaches it.",
+    brute="""A clumsy way is to list every root-to-leaf path and take the longest. Listing paths copies them around, which can cost O(n^2) on a long chain. Any correct method must look at every node, so **O(n) is the best possible**, and the simple recursion below reaches it.
+
+In code:
+
+```python
+class Solution:
+    def deepest_level(self, root: Optional[TreeNode]) -> int:
+        paths = []
+
+        def walk(node, path):
+            if node is None:
+                return
+            path = path + [node.val]  # copies the whole path at every node
+            if node.left is None and node.right is None:
+                paths.append(path)
+            walk(node.left, path)
+            walk(node.right, path)
+
+        walk(root, [])
+        return max((len(path) for path in paths), default=0)
+```""",
     insight="If you knew the depth of the left subtree and of the right subtree, the answer would be `1 + max(left, right)`. You need the children's answers first, so this is **postorder DFS** from the lesson template. It is the exact code in the lesson's DFS visual.",
     trace="""Example 1: `[3, 9, 20, None, None, 15, 7]`.
 
@@ -2440,7 +2476,28 @@ LEARN["tr-max-depth"] = dict(
 
 LEARN["tr-same"] = dict(
     restate="Two trees are given. Say True only if they match exactly: same shape and the same value at every matching position. Example: `[1, 2]` and `[1, None, 2]` hold the same values, but 2 is on different sides, so False.",
-    brute="You could write both trees out as level-order lists (with None gaps) and compare the lists. That is also O(n), so brute force is already about as fast as it gets. The recursive version is still worth learning because it is the base for symmetric tree and subtree problems, and it stops at the first difference.",
+    brute="""You could write both trees out as level-order lists (with None gaps) and compare the lists. That is also O(n), so brute force is already about as fast as it gets. The recursive version is still worth learning because it is the base for symmetric tree and subtree problems, and it stops at the first difference.
+
+In code:
+
+```python
+class Solution:
+    def same_tree(self, p: Optional[TreeNode], q: Optional[TreeNode]) -> bool:
+        def level_list(root):
+            out = []
+            queue = deque([root])
+            while queue:
+                node = queue.popleft()
+                if node is None:
+                    out.append(None)  # keep the gap, or different shapes could look equal
+                    continue
+                out.append(node.val)
+                queue.append(node.left)
+                queue.append(node.right)
+            return out
+
+        return level_list(p) == level_list(q)
+```""",
     insight="Two trees are identical when their roots match AND their left subtrees are identical AND their right subtrees are identical. That is the **DFS template** applied to two trees at once. The None cases (both None, or exactly one None) are the base cases.",
     trace="""Example 2: `p = [1, 2]`, `q = [1, None, 2]`.
 
@@ -2461,7 +2518,27 @@ LEARN["tr-same"] = dict(
 
 LEARN["tr-symmetric"] = dict(
     restate="Return True if the tree looks the same in a mirror held along its center line. The left half must be a flipped copy of the right half, values included.",
-    brute="One brute approach: build a mirrored copy of the right subtree and compare it to the left subtree with the identical-trees check. That works in O(n) but builds a whole extra tree (O(n) extra memory). Comparing the two halves directly avoids the copy.",
+    brute="""One brute approach: build a mirrored copy of the right subtree and compare it to the left subtree with the identical-trees check. That works in O(n) but builds a whole extra tree (O(n) extra memory). Comparing the two halves directly avoids the copy.
+
+In code:
+
+```python
+class Solution:
+    def is_mirror_symmetric(self, root: Optional[TreeNode]) -> bool:
+        def flip(node):  # builds a mirrored copy
+            if node is None:
+                return None
+            return TreeNode(node.val, flip(node.right), flip(node.left))
+
+        def same(a, b):  # the identical-trees check
+            if a is None or b is None:
+                return a is b  # True only if both are missing
+            return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
+
+        if root is None:
+            return True
+        return same(root.left, flip(root.right))
+```""",
     insight="This is the identical-trees check with the children **crossed**: `a.left` must mirror `b.right` and `a.right` must mirror `b.left`. A helper that takes two nodes is the trick whenever a tree problem compares two places at once.",
     trace="""Example 1: `[1, 2, 2, 3, 4, 4, 3]`.
 
@@ -2483,7 +2560,30 @@ LEARN["tr-symmetric"] = dict(
 
 LEARN["tr-path-sum"] = dict(
     restate="Starting at the root and walking down to a leaf, can the numbers along the way add up to exactly `target`? A leaf is a node with no children. Example: in `[1, 2, 3]` the routes sum to 3 and 4.",
-    brute="List every root-to-leaf path as a list, sum each one, and check. Copying paths can cost O(n * h) time and memory. A single DFS that carries a running number does it in O(n), visiting each node once.",
+    brute="""List every root-to-leaf path as a list, sum each one, and check. Copying paths can cost O(n * h) time and memory. A single DFS that carries a running number does it in O(n), visiting each node once.
+
+In code:
+
+```python
+class Solution:
+    def has_target_path(self, root: Optional[TreeNode], target: int) -> bool:
+        paths = []
+
+        def walk(node, path):
+            if node is None:
+                return
+            path = path + [node.val]  # copies the whole path at every node
+            if node.left is None and node.right is None:  # a leaf ends a path
+                paths.append(path)
+            walk(node.left, path)
+            walk(node.right, path)
+
+        walk(root, [])
+        for path in paths:
+            if sum(path) == target:
+                return True
+        return False
+```""",
     insight="Information flows **down**: each node only needs to know how much budget is left. That is the 'DFS passing information down' template from the lesson (preorder): pass `target - node.val` to the children and decide at the leaves.",
     trace="""Example 1: target 22 on `[5, 4, 8, 11, None, 13, 4, 7, 2]`.
 
@@ -2510,7 +2610,26 @@ LEARN["tr-path-sum"] = dict(
 
 LEARN["tr-diameter"] = dict(
     restate="Find the longest path between any two nodes, counting edges (the links between parent and child). The path may skip the root. A single node has length 0.",
-    brute="For every node, compute the height of its left and right subtrees with a separate height function, and take the best `left + right`. Each height call is O(n), done for n nodes: **O(n^2)**. With 10^4 nodes that is 10^8 steps.",
+    brute="""For every node, compute the height of its left and right subtrees with a separate height function, and take the best `left + right`. Each height call is O(n), done for n nodes: **O(n^2)**. With 10^4 nodes that is 10^8 steps.
+
+In code:
+
+```python
+class Solution:
+    def longest_path_edges(self, root: Optional[TreeNode]) -> int:
+        def height(node):  # number of nodes on the longest way down
+            if node is None:
+                return 0
+            return 1 + max(height(node.left), height(node.right))
+
+        def best_from(node):
+            if node is None:
+                return 0
+            through_here = height(node.left) + height(node.right)  # O(n) at every node
+            return max(through_here, best_from(node.left), best_from(node.right))
+
+        return best_from(root)
+```""",
     insight="Every path has one highest node where it bends, and the longest path bending at a node is `height(left) + height(right)`. The height function already computes both numbers, so update a best-so-far **while** computing heights: one **postorder DFS**, O(n). The helper returns a height, but the answer is kept in a separate variable (the lesson's 'track the real answer outside the recursion' tip).",
     trace="""Example 1: `[1, 2, 3, 4, 5]`.
 
@@ -2539,7 +2658,27 @@ Answer: 3.""",
 
 LEARN["tr-balanced"] = dict(
     restate="A tree is balanced if, at every node, the left and right heights differ by at most 1. Return True or False. Checking only the root is not enough.",
-    brute="For every node call a height function on both children and compare. Height is O(n) and you do it at every node: **O(n^2)** for a long chain. That recomputes the same heights again and again.",
+    brute="""For every node call a height function on both children and compare. Height is O(n) and you do it at every node: **O(n^2)** for a long chain. That recomputes the same heights again and again.
+
+In code:
+
+```python
+class Solution:
+    def is_height_balanced(self, root: Optional[TreeNode]) -> bool:
+        def height(node):
+            if node is None:
+                return 0
+            return 1 + max(height(node.left), height(node.right))
+
+        def ok(node):
+            if node is None:
+                return True
+            if abs(height(node.left) - height(node.right)) > 1:  # O(n) at every node
+                return False
+            return ok(node.left) and ok(node.right)
+
+        return ok(root)
+```""",
     insight="Compute heights bottom up once (postorder) and check balance at the same time. Use a special value, -1, to mean 'already unbalanced somewhere below', so the failure travels up without extra work.",
     trace="""Example 2: `[1, 2, 2, 3, 3, None, None, 4, 4]`.
 
@@ -2570,7 +2709,25 @@ Answer: False.""",
 
 LEARN["tr-subtree"] = dict(
     restate="Is there a node in the big tree `root` where, if you cut it out with everything below it, you get exactly the tree `sub`? Extra children anywhere make it not match.",
-    brute="Try every node of `root` as a starting point and run the identical-trees check. That costs O(n * m) for n nodes in root and m in sub. For these sizes (1000 by 100) that is at most 10^5 steps, which is fine, so the brute force **is** the expected solution here. (A faster O(n + m) version turns both trees into strings and does string matching, which is beyond what interviews usually expect.)",
+    brute="""Try every node of `root` as a starting point and run the identical-trees check. That costs O(n * m) for n nodes in root and m in sub. For these sizes (1000 by 100) that is at most 10^5 steps, which is fine, so the brute force **is** the expected solution here. (A faster O(n + m) version turns both trees into strings and does string matching, which is beyond what interviews usually expect.)
+
+In code:
+
+```python
+class Solution:
+    def contains_subtree(self, root: Optional[TreeNode], sub: Optional[TreeNode]) -> bool:
+        def same(a, b):  # the identical-trees check
+            if a is None or b is None:
+                return a is b  # True only if both are missing
+            return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
+
+        def try_from(node):  # try every node as the starting point
+            if node is None:
+                return False
+            return same(node, sub) or try_from(node.left) or try_from(node.right)
+
+        return try_from(root)
+```""",
     insight="Reuse a tool you already have: the identical-trees helper. The outer recursion just asks 'does it match here, or somewhere on the left, or somewhere on the right?'",
     trace="""Example 1: root `[3, 4, 5, 1, 2]`, sub `[4, 1, 2]`.
 
@@ -2591,7 +2748,30 @@ LEARN["tr-subtree"] = dict(
 
 LEARN["tr-level-avg"] = dict(
     restate="For each level of the tree (top row, next row, ...), average the values on that level. Return the averages as floats from top to bottom.",
-    brute="You could compute each node's depth, then for each depth scan all nodes again to collect that level: O(n * h). Grouping the nodes by level in one pass is O(n), and BFS gives you levels for free.",
+    brute="""You could compute each node's depth, then for each depth scan all nodes again to collect that level: O(n * h). Grouping the nodes by level in one pass is O(n), and BFS gives you levels for free.
+
+In code:
+
+```python
+class Solution:
+    def level_averages(self, root: Optional[TreeNode]) -> List[float]:
+        nodes = []  # (depth, value) for every node
+
+        def walk(node, depth):
+            if node is None:
+                return
+            nodes.append((depth, node.val))
+            walk(node.left, depth + 1)
+            walk(node.right, depth + 1)
+
+        walk(root, 0)
+        out = []
+        deepest = max((d for d, _ in nodes), default=-1)
+        for depth in range(deepest + 1):
+            level = [v for d, v in nodes if d == depth]  # scans every node for each level
+            out.append(sum(level) / len(level))
+        return out
+```""",
     insight="'Each level' is the signal for **BFS** with the lesson's level loop: at the start of a level, `len(q)` is the number of nodes on it. Sum those, divide by the count.",
     trace="""Example 1: `[3, 9, 20, None, None, 15, 7]`.
 
@@ -2616,7 +2796,29 @@ LEARN["tr-level-avg"] = dict(
 
 LEARN["tr-bst-min-gap"] = dict(
     restate="The tree is a binary search tree of distinct numbers. Find the smallest difference between any two of its values.",
-    brute="Compare every pair of values: **O(n^2)**. Or collect all values, sort them (O(n log n)), and compare neighbors. Both ignore the fact that a BST already stores values in order.",
+    brute="""Compare every pair of values: **O(n^2)**. Or collect all values, sort them (O(n log n)), and compare neighbors. Both ignore the fact that a BST already stores values in order.
+
+In code:
+
+```python
+class Solution:
+    def smallest_gap(self, root: Optional[TreeNode]) -> int:
+        vals = []
+
+        def walk(node):
+            if node is None:
+                return
+            vals.append(node.val)
+            walk(node.left)
+            walk(node.right)
+
+        walk(root)
+        best = inf
+        for i in range(len(vals)):  # compare every pair
+            for j in range(i + 1, len(vals)):
+                best = min(best, abs(vals[i] - vals[j]))
+        return best
+```""",
     insight="In sorted order, the closest pair is always two neighbors. The lesson's **BST property** says an **inorder** walk visits values in sorted order, so remember the previous value during inorder and compare: O(n), no sorting.",
     trace="""Example 1: `[4, 2, 6, 1, 3]`. Inorder visits 1, 2, 3, 4, 6.
 
@@ -2641,7 +2843,30 @@ LEARN["tr-bst-min-gap"] = dict(
 
 LEARN["tr-level-order"] = dict(
     restate="Read the tree row by row, top to bottom, left to right, and return each row as its own list.",
-    brute="You could compute the depth of every node and then, for each depth, scan the whole tree again to collect that row: O(n * h), up to O(n^2) for a chain. BFS gets every row in one pass.",
+    brute="""You could compute the depth of every node and then, for each depth, scan the whole tree again to collect that row: O(n * h), up to O(n^2) for a chain. BFS gets every row in one pass.
+
+In code:
+
+```python
+class Solution:
+    def levels(self, root: Optional[TreeNode]) -> List[List[int]]:
+        nodes = []  # (depth, value) for every node, left to right
+
+        def walk(node, depth):
+            if node is None:
+                return
+            nodes.append((depth, node.val))
+            walk(node.left, depth + 1)
+            walk(node.right, depth + 1)
+
+        walk(root, 0)
+        out = []
+        deepest = max((d for d, _ in nodes), default=-1)
+        for depth in range(deepest + 1):
+            row = [v for d, v in nodes if d == depth]  # scans every node for each row
+            out.append(row)
+        return out
+```""",
     insight="'Row by row' is the classic **BFS** signal. This is the lesson's BFS template word for word: the trick is that `len(q)` at the start of each round is exactly one level.",
     trace="""Example 1: `[3, 9, 20, None, None, 15, 7]`.
 
@@ -2666,7 +2891,29 @@ LEARN["tr-level-order"] = dict(
 
 LEARN["tr-right-view"] = dict(
     restate="Stand to the right of the tree. On each level you see only the last (rightmost) node. List those values from top to bottom.",
-    brute="A tempting shortcut is to follow `.right` pointers from the root. It is fast but **wrong**: if a level's only node is on the left, you miss it (Example 2). The correct simple approach is full BFS, which is O(n) and optimal, since every node might be the visible one.",
+    brute="""A tempting shortcut is to follow `.right` pointers from the root. It is fast but **wrong**: if a level's only node is on the left, you miss it (Example 2). The correct simple approach is full BFS, which is O(n) and optimal, since every node might be the visible one.
+
+In code:
+
+```python
+class Solution:
+    def right_view(self, root: Optional[TreeNode]) -> List[int]:
+        if root is None:
+            return []
+        rows = []  # every full row, using BFS
+        queue = deque([root])
+        while queue:
+            row = []
+            for _ in range(len(queue)):  # exactly the nodes on this level
+                node = queue.popleft()
+                row.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            rows.append(row)
+        return [row[-1] for row in rows]  # the last value in each row is the visible one
+```""",
     insight="'Each level' means **BFS by level**. In the level loop, the node at position `size - 1` is the last one, so it is the visible one.",
     trace="""Example 1: `[1, 2, 3, None, 5, None, 4]`.
 
@@ -2691,7 +2938,31 @@ Answer: [1, 3, 4].""",
 
 LEARN["tr-zigzag"] = dict(
     restate="Like reading rows of the tree, but alternate direction: first row left to right, second right to left, and so on.",
-    brute="This is already O(n) with BFS. The 'brute' mistake is trying to change the order you add children to the queue, which scrambles the next level. Keep BFS normal and only reverse the output row.",
+    brute="""This is already O(n) with BFS. The 'brute' mistake is trying to change the order you add children to the queue, which scrambles the next level. Keep BFS normal and only reverse the output row.
+
+In code:
+
+```python
+class Solution:
+    def zigzag_levels(self, root: Optional[TreeNode]) -> List[List[int]]:
+        if root is None:
+            return []
+        rows = []  # normal left-to-right rows first
+        queue = deque([root])
+        while queue:
+            row = []
+            for _ in range(len(queue)):  # exactly the nodes on this level
+                node = queue.popleft()
+                row.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            rows.append(row)
+        for i in range(1, len(rows), 2):  # then flip every second row
+            rows[i].reverse()
+        return rows
+```""",
     insight="Start from the **BFS level-order template** and add one boolean flag. Reversing a row with `level[::-1]` costs O(row size), so the total is still O(n).",
     trace="""Example 1: `[3, 9, 20, None, None, 15, 7]`.
 
@@ -2714,7 +2985,27 @@ LEARN["tr-zigzag"] = dict(
 
 LEARN["tr-good-nodes"] = dict(
     restate="Walk from the root down to each node. If nothing on that walk is bigger than the node, count it. The root always counts. Equal values are fine.",
-    brute="For each node, rebuild its path from the root and check every value on it: O(n * h), up to O(n^2) on a chain.",
+    brute="""For each node, rebuild its path from the root and check every value on it: O(n * h), up to O(n^2) on a chain.
+
+In code:
+
+```python
+class Solution:
+    def count_unbeaten(self, root: Optional[TreeNode]) -> int:
+        count = 0
+
+        def walk(node, path):  # path holds every value above this node
+            nonlocal count
+            if node is None:
+                return
+            if all(v <= node.val for v in path):  # checks the whole path again
+                count += 1
+            walk(node.left, path + [node.val])
+            walk(node.right, path + [node.val])
+
+        walk(root, [])
+        return count
+```""",
     insight="You don't need the whole path, only its **maximum**. Pass that maximum down as a parameter: the lesson's 'DFS passing information down' (preorder) template. Each call has its own copy, so siblings never interfere.",
     trace="""Example 1: `[3, 1, 4, 3, None, 1, 5]`.
 
@@ -2744,7 +3035,31 @@ Count: 4.""",
 
 LEARN["tr-validate-bst"] = dict(
     restate="Check whether the tree follows the BST rule everywhere: everything in a node's left subtree is strictly smaller, and everything in its right subtree strictly bigger. Duplicates break it.",
-    brute="For every node, scan its whole left subtree and right subtree to check all values: **O(n^2)** on a chain. A common wrong shortcut is comparing only a node with its two children, which misses Example 2.",
+    brute="""For every node, scan its whole left subtree and right subtree to check all values: **O(n^2)** on a chain. A common wrong shortcut is comparing only a node with its two children, which misses Example 2.
+
+In code:
+
+```python
+class Solution:
+    def is_valid_bst(self, root: Optional[TreeNode]) -> bool:
+        def values(node):  # every value in this subtree
+            if node is None:
+                return []
+            return values(node.left) + [node.val] + values(node.right)
+
+        def ok(node):
+            if node is None:
+                return True
+            for v in values(node.left):   # everything on the left must be smaller
+                if v >= node.val:
+                    return False
+            for v in values(node.right):  # everything on the right must be bigger
+                if v <= node.val:
+                    return False
+            return ok(node.left) and ok(node.right)
+
+        return ok(root)
+```""",
     insight="Every node has an allowed range `(low, high)` decided by its ancestors. Going left, the node's value becomes the new upper bound; going right, it becomes the new lower bound. That is preorder DFS **passing information down**, and it checks each node once: O(n). (Equivalent idea from the lesson: the inorder walk of a valid BST is strictly increasing.)",
     trace="""Example 2: `[5, 1, 6, None, None, 3, 7]`.
 
@@ -2770,7 +3085,26 @@ Answer: False.""",
 
 LEARN["tr-kth-smallest"] = dict(
     restate="In a BST, return the k-th smallest value (k = 1 is the smallest).",
-    brute="Collect every value, sort, and index `[k - 1]`: O(n log n) time and O(n) memory, even if k is 1. A full inorder walk avoids sorting (O(n)), but still visits everything.",
+    brute="""Collect every value, sort, and index `[k - 1]`: O(n log n) time and O(n) memory, even if k is 1. A full inorder walk avoids sorting (O(n)), but still visits everything.
+
+In code:
+
+```python
+class Solution:
+    def kth_smallest(self, root: Optional[TreeNode], k: int) -> int:
+        vals = []
+
+        def walk(node):
+            if node is None:
+                return
+            vals.append(node.val)
+            walk(node.left)
+            walk(node.right)
+
+        walk(root)
+        vals.sort()
+        return vals[k - 1]
+```""",
     insight="The **BST property**: inorder is sorted order. Doing inorder with your own stack (instead of recursion) lets you **stop** as soon as you have counted k values: O(h + k).",
     trace="""Example 2: `[5, 3, 6, 2, 4, None, None, 1]`, k = 3.
 
@@ -2792,7 +3126,31 @@ LEARN["tr-kth-smallest"] = dict(
 
 LEARN["tr-lca-bst"] = dict(
     restate="Two nodes p and q are in a BST. Find the deepest node that has both below it (a node counts as below itself).",
-    brute="Find the path from the root to p and the path to q, then walk both paths together until they differ. That is O(h) time but O(h) memory for the paths, and it ignores the BST ordering, which tells you the direction immediately.",
+    brute="""Find the path from the root to p and the path to q, then walk both paths together until they differ. That is O(h) time but O(h) memory for the paths, and it ignores the BST ordering, which tells you the direction immediately.
+
+In code:
+
+```python
+class Solution:
+    def shared_ancestor_bst(self, root: TreeNode, p: TreeNode, q: TreeNode) -> TreeNode:
+        def path_to(target):  # every node from the root down to target
+            path = [root]
+            node = root
+            while node.val != target.val:
+                if target.val < node.val:
+                    node = node.left
+                else:
+                    node = node.right
+                path.append(node)
+            return path
+
+        shared = None
+        for a, b in zip(path_to(p), path_to(q)):
+            if a is not b:  # the paths split here
+                break
+            shared = a
+        return shared
+```""",
     insight="The **BST property** tells you where p and q are: if both are smaller than the current node, both are on the left; if both are bigger, both on the right. The first node where they are not on the same side (or one of them is the node) is the answer. No recursion needed: O(h) time, O(1) memory.",
     trace="""Example 2: tree `[6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]`, p = 2, q = 4.
 
@@ -2812,7 +3170,30 @@ LEARN["tr-lca-bst"] = dict(
 
 LEARN["tr-lca-binary"] = dict(
     restate="Same question as the BST version, but the tree has no ordering. Find the deepest node that has both p and q in its subtree.",
-    brute="Record the root-to-p path and the root-to-q path (each found with a DFS), then walk them together and keep the last shared node. It is O(n), but needs two searches and extra lists. The one-pass recursion is shorter and what interviewers expect.",
+    brute="""Record the root-to-p path and the root-to-q path (each found with a DFS), then walk them together and keep the last shared node. It is O(n), but needs two searches and extra lists. The one-pass recursion is shorter and what interviewers expect.
+
+In code:
+
+```python
+class Solution:
+    def shared_ancestor(self, root: TreeNode, p: TreeNode, q: TreeNode) -> TreeNode:
+        def path_to(node, target):  # the list of nodes from node down to target, or None
+            if node is None:
+                return None
+            if node is target:
+                return [node]
+            below = path_to(node.left, target) or path_to(node.right, target)
+            if below is None:
+                return None
+            return [node] + below
+
+        shared = None
+        for a, b in zip(path_to(root, p), path_to(root, q)):
+            if a is not b:  # the paths split here
+                break
+            shared = a
+        return shared
+```""",
     insight="Without ordering you search both sides. Make the function **report** what it found: p, q, the answer, or None. In **postorder**, a node whose left and right calls both report something is where the paths meet. If only one side reports, pass it up.",
     trace="""Example 3: tree `[3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]`, p = 7, q = 6.
 
@@ -2839,7 +3220,27 @@ LEARN["tr-lca-binary"] = dict(
 
 LEARN["tr-root-leaf-numbers"] = dict(
     restate="Each node holds one digit. Each root-to-leaf path spells a number (1 -> 2 spells 12). Add up all these numbers.",
-    brute="Build each path's digits as a string, convert with `int()` at each leaf, then sum. That copies strings at every step, O(n * h). Building the number arithmetically while walking down is O(n).",
+    brute="""Build each path's digits as a string, convert with `int()` at each leaf, then sum. That copies strings at every step, O(n * h). Building the number arithmetically while walking down is O(n).
+
+In code:
+
+```python
+class Solution:
+    def sum_path_numbers(self, root: Optional[TreeNode]) -> int:
+        numbers = []
+
+        def walk(node, digits):
+            if node is None:
+                return
+            digits = digits + str(node.val)  # copies the string at every step
+            if node.left is None and node.right is None:
+                numbers.append(int(digits))
+            walk(node.left, digits)
+            walk(node.right, digits)
+
+        walk(root, "")
+        return sum(numbers)
+```""",
     insight="Appending a digit d to a number x is `x * 10 + d`. Carry the number so far **down** the tree (preorder DFS passing information down) and return it at the leaves.",
     trace="""Example 2: `[4, 9, 0, 5, 1]`.
 
@@ -2866,7 +3267,17 @@ Total: 495 + 491 + 40 = 1026.""",
 
 LEARN["tr-count-complete"] = dict(
     restate="The tree is complete: every row is full except maybe the last, which is packed to the left. Count the nodes, ideally faster than visiting all of them.",
-    brute="Visit every node and count: O(n). It is correct and passes, but it ignores the complete shape.",
+    brute="""Visit every node and count: O(n). It is correct and passes, but it ignores the complete shape.
+
+In code:
+
+```python
+class Solution:
+    def count_nodes(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        return 1 + self.count_nodes(root.left) + self.count_nodes(root.right)
+```""",
     insight="A **perfect** tree (all rows full) of height h has `2^h - 1` nodes. You can test 'perfect' cheaply by comparing the leftmost depth and the rightmost depth. If they differ, recurse on both children: in a complete tree at least one child is perfect, so it returns right away. Total O((log n)^2).",
     trace="""Example 1: `[1, 2, 3, 4, 5, 6]`.
 
@@ -2891,7 +3302,27 @@ LEARN["tr-count-complete"] = dict(
 
 LEARN["tr-flatten"] = dict(
     restate="Rewire the tree so it becomes a single chain going right: every `left` is None, and following `right` visits the nodes in preorder (node, left subtree, right subtree). Change the tree itself; return nothing.",
-    brute="Do a preorder walk, store the nodes in a list, then relink them: `nodes[i].left = None; nodes[i].right = nodes[i + 1]`. That is O(n) time but O(n) extra memory for the list.",
+    brute="""Do a preorder walk, store the nodes in a list, then relink them: `nodes[i].left = None; nodes[i].right = nodes[i + 1]`. That is O(n) time but O(n) extra memory for the list.
+
+In code:
+
+```python
+class Solution:
+    def flatten_to_chain(self, root: Optional[TreeNode]) -> None:
+        nodes = []
+
+        def preorder(node):
+            if node is None:
+                return
+            nodes.append(node)
+            preorder(node.left)
+            preorder(node.right)
+
+        preorder(root)
+        for i in range(len(nodes)):
+            nodes[i].left = None
+            nodes[i].right = nodes[i + 1] if i + 1 < len(nodes) else None
+```""",
     insight="In preorder, a node's right subtree comes right after the **last** node of its left subtree, which is the left subtree's rightmost node. So: hang the right subtree there, move the left subtree into the right slot, clear left, and step right. Repeat down the chain. O(n) time, O(1) extra memory.",
     trace="""Example 1: `[1, 2, 5, 3, 4, None, 6]`.
 
@@ -2914,7 +3345,21 @@ LEARN["tr-flatten"] = dict(
 
 LEARN["tr-build-pre-in"] = dict(
     restate="You have two lists from the same tree: preorder (node, left, right) and inorder (left, node, right). All values are distinct. Rebuild the tree.",
-    brute="Take `preorder[0]` as the root, find it in inorder with `.index()`, slice both lists into left and right parts, and recurse. `.index()` and slicing are O(n) at every node: **O(n^2)** for a skewed tree.",
+    brute="""Take `preorder[0]` as the root, find it in inorder with `.index()`, slice both lists into left and right parts, and recurse. `.index()` and slicing are O(n) at every node: **O(n^2)** for a skewed tree.
+
+In code:
+
+```python
+class Solution:
+    def rebuild_tree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+        if not preorder:
+            return None
+        root = TreeNode(preorder[0])        # preorder always starts with the root
+        m = inorder.index(preorder[0])      # O(n): everything before m is the left subtree
+        root.left = self.rebuild_tree(preorder[1:m + 1], inorder[:m])
+        root.right = self.rebuild_tree(preorder[m + 1:], inorder[m + 1:])
+        return root
+```""",
     insight="Preorder lists roots first; inorder splits around each root. Two speedups: a dict from value to inorder position (O(1) lookup instead of `.index()`), and index ranges plus a moving pointer into preorder instead of slicing. Together: O(n).",
     trace="""Example 1: preorder `[3, 9, 20, 15, 7]`, inorder `[9, 3, 15, 20, 7]`.
 
@@ -2941,7 +3386,32 @@ LEARN["tr-build-pre-in"] = dict(
 
 LEARN["tr-bst-iterator"] = dict(
     restate="Make an object that hands out the BST's values in increasing order, one per `next()` call, with `has_next()` saying whether any are left. The constructor gets a level-order list; `build_tree(values)` turns it into a root.",
-    brute="In the constructor, do a full inorder walk into a list, then `next()` just reads the next index. Each call is O(1), but memory is O(n) for the whole list, more than the O(h) target.",
+    brute="""In the constructor, do a full inorder walk into a list, then `next()` just reads the next index. Each call is O(1), but memory is O(n) for the whole list, more than the O(h) target.
+
+In code:
+
+```python
+class BSTIterator:
+    def __init__(self, values: List[Optional[int]]):
+        self.vals = []
+        self.i = 0  # position of the next value to return
+        self._inorder(build_tree(values))
+
+    def _inorder(self, node):  # left, node, right gives sorted order in a BST
+        if node is None:
+            return
+        self._inorder(node.left)
+        self.vals.append(node.val)
+        self._inorder(node.right)
+
+    def next(self) -> int:
+        value = self.vals[self.i]
+        self.i += 1
+        return value
+
+    def has_next(self) -> bool:
+        return self.i < len(self.vals)
+```""",
     insight="Recursive inorder 'pauses' on the call stack. Keep that pause yourself: a stack holding the left edge of the part not yet visited. `next()` pops the smallest, then pushes the left edge of its right child. Each node is pushed and popped once, so calls are O(1) on average and memory is O(h). Same moves as the iterative inorder in the kth-smallest problem.",
     trace="""Example 1: `[7, 3, 15, None, None, 9, 20]`.
 
@@ -2967,7 +3437,36 @@ LEARN["tr-bst-iterator"] = dict(
 
 LEARN["tr-max-path"] = dict(
     restate="A path is any chain of connected nodes (no repeats), at least one node, not necessarily through the root. Find the biggest possible sum of values on a path. Values may be negative.",
-    brute="Try every node as a starting point and explore every path from it: O(n^2) paths. With 2000 nodes that is millions of steps, and it doesn't scale.",
+    brute="""Try every node as a starting point and explore every path from it: O(n^2) paths. With 2000 nodes that is millions of steps, and it doesn't scale.
+
+In code:
+
+```python
+class Solution:
+    def best_path_sum(self, root: Optional[TreeNode]) -> int:
+        # 1. List every node and its neighbors (parent and children)
+        neighbors = {root: []}
+        queue = deque([root])
+        while queue:
+            node = queue.popleft()
+            for child in (node.left, node.right):
+                if child:
+                    neighbors[node].append(child)
+                    neighbors[child] = [node]
+                    queue.append(child)
+
+        # 2. From every node, walk every path and keep the best total
+        best = -inf
+        for start in neighbors:
+            stack = [(start, None, start.val)]  # (node, where we came from, total so far)
+            while stack:
+                node, came_from, total = stack.pop()
+                best = max(best, total)
+                for other in neighbors[node]:
+                    if other is not came_from:  # never turn back
+                        stack.append((other, node, total + other.val))
+        return best
+```""",
     insight="Like the diameter problem: every path bends at one highest node, and the best path bending there is `node.val + best down-left + best down-right`. A branch with a negative sum only hurts, so use `max(gain, 0)`. The helper returns a **one-sided** gain (a parent can only extend one side), and a separate `best` tracks the two-sided answer: **postorder DFS**, O(n).",
     trace="""Example 2: `[-10, 9, 20, None, None, 15, 7]`.
 
@@ -2996,7 +3495,18 @@ Best: 42.""",
 
 LEARN["tr-codec"] = dict(
     restate="Write two methods: one turns a tree into a string, the other turns that string back into the same tree. Any format works if the round trip is exact.",
-    brute="A first idea: write just the preorder values. That loses the shape: `[1, 2]` and `[1, None, 2]` both give `1,2`. Writing the level-order list with None gaps works and is O(n), so the main task is choosing an unambiguous format, not speed.",
+    brute="""A first idea: write just the preorder values. That loses the shape: `[1, 2]` and `[1, None, 2]` both give `1,2`. Writing the level-order list with None gaps works and is O(n), so the main task is choosing an unambiguous format, not speed.
+
+In code:
+
+```python
+import json
+class Solution:
+    def serialize(self, root: Optional[TreeNode]) -> str:
+        return json.dumps(tree_values(root))
+    def deserialize(self, data):
+        return build_tree(json.loads(data))
+```""",
     insight="Preorder **with a marker for every missing child** describes the tree exactly. Reading it back follows the same preorder: take a token; a marker means None; otherwise make a node and build its left, then its right. A shared iterator over the tokens keeps track of the position across recursive calls.",
     trace="""Example 1: `[1, 2, 3, None, None, 4, 5]`.
 

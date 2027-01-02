@@ -886,7 +886,21 @@ def _fill(q, code, blanks, explain):
 LEARN = {
     "br-running-total": dict(
         restate="You get a list of amounts. For each position, report the total of everything up to and including it. [3, 1, 4, 2] gives [3, 4, 8, 10].",
-        brute="For each position i, add up `nums[0..i]` from scratch: `sum(nums[:i + 1])`. That is 1 + 2 + ... + n additions, O(n^2). For 10^5 amounts that is about 5 billion steps.",
+        brute="""For each position i, add up `nums[0..i]` from scratch: `sum(nums[:i + 1])`. That is 1 + 2 + ... + n additions, O(n^2). For 10^5 amounts that is about 5 billion steps.
+
+In code:
+
+```python
+class Solution:
+    def running_totals(self, nums: List[int]) -> List[int]:
+        out = []
+        for i in range(len(nums)):
+            total = 0
+            for j in range(i + 1):  # start again from position 0
+                total += nums[j]
+            out.append(total)
+        return out
+```""",
         insight="Each answer is the previous answer plus one new number. So keep a single running total and never re-add old numbers: O(n). This running total is called a **prefix sum**, a tool you will see again in Arrays & Hashing.",
         trace="""Example 1, nums = [3, 1, 4, 2].
 
@@ -903,7 +917,18 @@ LEARN = {
     ),
     "br-count-vowels": dict(
         restate="You get some text. Count how many characters are a, e, i, o or u, upper or lower case. \"Data Science\" has 5.",
-        brute="Calling `s.count(v)` for each of the 10 vowel characters is 10 passes, still O(n). A single loop is the clearer version, and every character must be looked at anyway, so O(n) is the best possible.",
+        brute="""Calling `s.count(v)` for each of the 10 vowel characters is 10 passes, still O(n). A single loop is the clearer version, and every character must be looked at anyway, so O(n) is the best possible.
+
+In code:
+
+```python
+class Solution:
+    def count_vowels(self, s: str) -> int:
+        total = 0
+        for v in "aeiouAEIOU":
+            total += s.count(v)  # one full pass per vowel
+        return total
+```""",
         insight="Loop over characters, lowercase each one, and test membership with `in \"aeiou\"`. Lowercasing means you only list the vowels once.",
         trace="""Example 1, s = "Data Science".
 
@@ -925,7 +950,15 @@ LEARN = {
     ),
     "br-check-sorted": dict(
         restate="You get a list. Return True if each item is at least as big as the one before it, otherwise False. [1, 2, 2, 5] is True; [1, 3, 2] is False.",
-        brute="`return nums == sorted(nums)` is correct but sorts the whole list, O(n log n), and makes a copy. Checking neighbors is O(n) with no copy.",
+        brute="""`return nums == sorted(nums)` is correct but sorts the whole list, O(n log n), and makes a copy. Checking neighbors is O(n) with no copy.
+
+In code:
+
+```python
+class Solution:
+    def is_sorted(self, nums: List[int]) -> bool:
+        return nums == sorted(nums)
+```""",
         insight="A list is sorted exactly when **every neighboring pair** is in order. So you only compare `nums[i - 1]` and `nums[i]`, and you can stop at the first bad pair.",
         trace="""Example 2, nums = [1, 3, 2] (Example 1 just passes every pair).
 
@@ -937,7 +970,25 @@ LEARN = {
     ),
     "br-ping-pong-labels": dict(
         restate="For each number 1 to n, write a label: PingPong for multiples of both 3 and 4, Ping for multiples of 3, Pong for multiples of 4, otherwise the number as text. Return the list of labels.",
-        brute="One loop with an if/elif chain is already optimal: there are n labels to produce, so O(n). The challenge is the order of the checks, not speed.",
+        brute="""One loop with an if/elif chain is already optimal: there are n labels to produce, so O(n). The challenge is the order of the checks, not speed.
+
+In code:
+
+```python
+class Solution:
+    def seat_labels(self, n: int) -> List[str]:
+        out = []
+        for x in range(1, n + 1):
+            if x % 3 == 0 and x % 4 == 0:  # "both" must be checked first
+                out.append("PingPong")
+            elif x % 3 == 0:
+                out.append("Ping")
+            elif x % 4 == 0:
+                out.append("Pong")
+            else:
+                out.append(str(x))
+        return out
+```""",
         insight="In an if/elif chain only the **first** true branch runs. The most specific case (multiple of both, which means multiple of 12) must come first, or 12 would be caught by the Ping branch.",
         trace="""Example 1, n = 6.
 
@@ -958,7 +1009,24 @@ LEARN = {
     ),
     "br-reverse-each-word": dict(
         restate="You get a sentence. Flip the letters inside each word, but keep the words in the same order. \"hello data world\" becomes \"olleh atad dlrow\".",
-        brute="Reversing the whole sentence with `s[::-1]` is the tempting mistake: it also reverses the word order. Doing it character by character is O(n) but fiddly. split, reverse, join is also O(n) and clean.",
+        brute="""Reversing the whole sentence with `s[::-1]` is the tempting mistake: it also reverses the word order. Doing it character by character is O(n) but fiddly. split, reverse, join is also O(n) and clean.
+
+In code:
+
+```python
+class Solution:
+    def reverse_words(self, s: str) -> str:
+        words = []
+        cur = ""
+        for ch in s + " ":  # the extra space makes sure the last word is saved
+            if ch == " ":
+                if cur:
+                    words.append(cur)
+                cur = ""
+            else:
+                cur = ch + cur  # adding at the front reverses the word
+        return " ".join(words)
+```""",
         insight="Break the problem into string tools you know: `split()` into words, `w[::-1]` on each word, `\" \".join(...)` to put them back.",
         trace="""Example 1, s = "hello data world".
 
@@ -972,7 +1040,28 @@ LEARN = {
     ),
     "br-capitalize-names": dict(
         restate="You get a name with messy capitals and spacing. Return it with each word's first letter capital, the rest lowercase, and one space between words. \"aDA   lovelace\" becomes \"Ada Lovelace\".",
-        brute="Walking character by character, tracking whether you are at the start of a word, works in O(n) but is easy to get wrong. split, fix, join is also O(n) and much simpler.",
+        brute="""Walking character by character, tracking whether you are at the start of a word, works in O(n) but is easy to get wrong. split, fix, join is also O(n) and much simpler.
+
+In code:
+
+```python
+class Solution:
+    def fix_name(self, name: str) -> str:
+        out = ""
+        pending_space = False  # saw a space since the last word?
+        start_of_word = True
+        for ch in name:
+            if ch == " ":
+                start_of_word = True
+            elif start_of_word:
+                if out:
+                    out += " "  # exactly one space between words
+                out += ch.upper()
+                start_of_word = False
+            else:
+                out += ch.lower()
+        return out
+```""",
         insight="`split()` (no argument) already removes extra and outer spaces. For each word: `w[0].upper() + w[1:].lower()`. Then join with one space.",
         trace="""Example 1, name = "aDA   lovelace".
 
@@ -986,7 +1075,22 @@ LEARN = {
     ),
     "br-remove-adjacent-repeats": dict(
         restate="You get a list of readings. When the same value repeats several times in a row, keep only one. Repeats that are not next to each other stay. [1, 1, 2, 2, 2, 1] becomes [1, 2, 1].",
-        brute="Removing items from the list while looping skips items and costs O(n) per removal. Building a new list is O(n) and safe.",
+        brute="""Removing items from the list while looping skips items and costs O(n) per removal. Building a new list is O(n) and safe.
+
+In code:
+
+```python
+class Solution:
+    def squash_repeats(self, nums: List[int]) -> List[int]:
+        out = list(nums)
+        i = 1
+        while i < len(out):
+            if out[i] == out[i - 1]:
+                out.pop(i)  # O(n): everything after i shifts left, so don't move i
+            else:
+                i += 1
+        return out
+```""",
         insight="A value starts a new run exactly when it differs from the **last value you kept**. Compare with `out[-1]`, guarding the empty case with `not out` first.",
         trace="""Example 1, nums = [1, 1, 2, 2, 2, 1].
 
@@ -1005,7 +1109,18 @@ LEARN = {
     ),
     "br-second-largest": dict(
         restate="You get a list of numbers. Return the second biggest **different** value, or -1 if there are not two different values. In [4, 9, 9, 2] the answer is 4, not 9.",
-        brute="Sorting the raw list and taking `nums[-2]` is wrong when the largest repeats (it gives 9). Dedupe first. Sorting the distinct values is O(n log n), fine here; a one-pass top-two tracker is O(n).",
+        brute="""Sorting the raw list and taking `nums[-2]` is wrong when the largest repeats (it gives 9). Dedupe first. Sorting the distinct values is O(n log n), fine here; a one-pass top-two tracker is O(n).
+
+In code:
+
+```python
+class Solution:
+    def second_largest(self, nums: List[int]) -> int:
+        distinct = sorted(set(nums))  # remove repeats, then sort small to large
+        if len(distinct) < 2:
+            return -1
+        return distinct[-2]
+```""",
         insight="\"Distinct\" in the statement means: remove duplicates first, with a set. Then the answer is the second from the end of the sorted distinct values. Handle fewer than two distinct values before indexing.",
         trace="""Example 1, nums = [4, 9, 9, 2].
 
@@ -1019,7 +1134,20 @@ LEARN = {
     ),
     "br-find-duplicates": dict(
         restate="You get a list. Return the values that appear more than once, each listed once, smallest first. [4, 1, 4, 2, 1, 4] gives [1, 4].",
-        brute="For each value call `nums.count(x)`: each count scans the list, so O(n^2). For 10^5 values that is 10^10 steps.",
+        brute="""For each value call `nums.count(x)`: each count scans the list, so O(n^2). For 10^5 values that is 10^10 steps.
+
+In code:
+
+```python
+class Solution:
+    def duplicates(self, nums: List[int]) -> List[int]:
+        out = []
+        for x in nums:
+            if nums.count(x) > 1 and x not in out:  # count scans the whole list
+                out.append(x)
+        out.sort()
+        return out
+```""",
         insight="Count everything once with a dict (O(n)), then keep the keys whose count is at least 2, then sort.",
         trace="""Example 1, nums = [4, 1, 4, 2, 1, 4].
 
@@ -1032,7 +1160,18 @@ LEARN = {
     ),
     "br-merge-counts": dict(
         restate="You get two dicts of product counts. Return one dict where each product's count is the sum from both. {pen: 3, cup: 1} and {cup: 4, hat: 2} give {pen: 3, cup: 5, hat: 2}.",
-        brute="`{**a, **b}` merges keys but **overwrites** cup with 4 instead of adding. Looping over the union of keys with `.get` on both works and is O(len(a) + len(b)), same as the solution.",
+        brute="""`{**a, **b}` merges keys but **overwrites** cup with 4 instead of adding. Looping over the union of keys with `.get` on both works and is O(len(a) + len(b)), same as the solution.
+
+In code:
+
+```python
+class Solution:
+    def merge_counts(self, a: Dict[str, int], b: Dict[str, int]) -> Dict[str, int]:
+        out = {}
+        for k in set(a) | set(b):  # every key that appears in either dict
+            out[k] = a.get(k, 0) + b.get(k, 0)
+        return out
+```""",
         insight="Start from a copy of `a`, then add each of b's counts with `.get(name, 0)` so names only in b start at 0.",
         trace="""Example 1.
 
@@ -1047,7 +1186,20 @@ LEARN = {
     ),
     "br-max-per-category": dict(
         restate="You get records [category, score]. Return a dict from each category to its highest score. math 70, art 85, math 92 gives {math: 92, art: 85}.",
-        brute="For each category, scan all records again to find its max: O(n * k) for k categories. One pass with a dict of best-so-far is O(n).",
+        brute="""For each category, scan all records again to find its max: O(n * k) for k categories. One pass with a dict of best-so-far is O(n).
+
+In code:
+
+```python
+class Solution:
+    def best_per_category(self, records: List[List[Any]]) -> Dict[str, int]:
+        out = {}
+        for category, _ in records:
+            if category not in out:
+                # scan all the records again for this one category
+                out[category] = max(score for c, score in records if c == category)
+        return out
+```""",
         insight="A dict that holds the **best so far** per key. A new key stores its first score; a known key only updates when the score is higher. Do not start at 0, because scores can be negative.",
         trace="""Example 1.
 
@@ -1063,7 +1215,18 @@ LEARN = {
     ),
     "br-first-unique-char": dict(
         restate="You get a string. Return the position of the first character that appears exactly once in the whole string, or -1. In \"banana\" that is b at position 0.",
-        brute="For each position, call `s.count(s[i])`: each count is O(n), so O(n^2). For a 10^5 character string that is 10^10 steps.",
+        brute="""For each position, call `s.count(s[i])`: each count is O(n), so O(n^2). For a 10^5 character string that is 10^10 steps.
+
+In code:
+
+```python
+class Solution:
+    def first_single(self, s: str) -> int:
+        for i in range(len(s)):
+            if s.count(s[i]) == 1:
+                return i
+        return -1
+```""",
         insight="Two passes. First count every character with a dict (you need the whole-string counts before deciding). Then walk the string again in order with `enumerate` and return the first index whose count is 1.",
         trace="""Example 1, s = "banana".
 
@@ -1076,7 +1239,21 @@ LEARN = {
     ),
     "br-average-ignoring-none": dict(
         restate="You get a list of numbers where some entries are None (missing). Average only the real numbers. If there are none, return 0.0. [4, None, 2, None] gives 3.0.",
-        brute="Filtering into a new list then `sum / len` is also O(n) and fine. The traps are not speed: dividing by zero, and `if x:` wrongly skipping 0.",
+        brute="""Filtering into a new list then `sum / len` is also O(n) and fine. The traps are not speed: dividing by zero, and `if x:` wrongly skipping 0.
+
+In code:
+
+```python
+class Solution:
+    def average_present(self, values: List[Optional[int]]) -> float:
+        present = []
+        for v in values:
+            if v is not None:  # not "if v", because that would skip 0
+                present.append(v)
+        if not present:
+            return 0.0
+        return sum(present) / len(present)
+```""",
         insight="Sum and count only values that are `is not None`, then guard `count == 0` before dividing. In Python 3, `/` always returns a float.",
         trace="""Example 1, values = [4, None, 2, None].
 
@@ -1096,7 +1273,18 @@ count is 2, so return 6 / 2 = 3.0.""",
     ),
     "br-biggest-jump": dict(
         restate="You get daily temperatures. Return the biggest change between two days in a row, up or down. [50, 55, 41, 44] changes by 5, 14, 3, so 14.",
-        brute="Comparing every pair of days (not just neighbors) would be O(n^2) and answers a different question. Only consecutive days matter, so one pass over neighbors is O(n) and optimal.",
+        brute="""Comparing every pair of days (not just neighbors) would be O(n^2) and answers a different question. Only consecutive days matter, so one pass over neighbors is O(n) and optimal.
+
+In code:
+
+```python
+class Solution:
+    def biggest_jump(self, temps: List[int]) -> int:
+        best = 0
+        for i in range(1, len(temps)):
+            best = max(best, abs(temps[i] - temps[i - 1]))
+        return best
+```""",
         insight="Loop `i` from 1 and compare `temps[i]` with `temps[i - 1]`. `abs` makes drops count like rises. Keep the max seen.",
         trace="""Example 1, temps = [50, 55, 41, 44].
 
@@ -1113,7 +1301,20 @@ count is 2, so return 6 / 2 = 3.0.""",
     ),
     "br-above-average": dict(
         restate="You get scores. Count how many are strictly greater than the average of all of them. [1, 2, 3, 10] has average 4, and only 10 is above it, so 1.",
-        brute="Recomputing the average inside the loop for every score is O(n^2). Compute it once, then compare: two O(n) passes.",
+        brute="""Recomputing the average inside the loop for every score is O(n^2). Compute it once, then compare: two O(n) passes.
+
+In code:
+
+```python
+class Solution:
+    def count_above_average(self, scores: List[int]) -> int:
+        count = 0
+        for s in scores:
+            average = sum(scores) / len(scores)  # the same O(n) sum, done again every time
+            if s > average:
+                count += 1
+        return count
+```""",
         insight="You need the average before you can compare, so this naturally takes two passes. Guard the empty list before dividing.",
         trace="""Example 1, scores = [1, 2, 3, 10].
 
@@ -1127,7 +1328,19 @@ count is 2, so return 6 / 2 = 3.0.""",
     ),
     "br-longest-word": dict(
         restate="You get a sentence. Return its longest word; if several tie, the first one. If there are no words, return \"\". \"cat dog\" gives \"cat\".",
-        brute="Sorting the words by length and taking the last would be O(n log n) and also gets ties wrong (stable sort puts the last tied word at the end). One pass is O(n).",
+        brute="""Sorting the words by length and taking the last would be O(n log n) and also gets ties wrong (stable sort puts the last tied word at the end). One pass is O(n).
+
+In code:
+
+```python
+class Solution:
+    def longest_word(self, s: str) -> str:
+        words = s.split()
+        if not words:
+            return ""
+        # reverse=True puts the longest first and keeps tied words in their original order
+        return sorted(words, key=len, reverse=True)[0]
+```""",
         insight="Best-so-far with a strict `>`: a later word replaces the best only if it is strictly longer, so the first of a tie wins. Starting `best` as \"\" handles the empty sentence.",
         trace="""Example 2, s = "cat dog" (the tie case).
 
@@ -1142,7 +1355,18 @@ Return "cat".""",
     ),
     "br-missing-number": dict(
         restate="Tickets 1 to n were printed and one is missing. You get the others in any order. Return the missing number. [3, 1, 5, 2] means n = 5 and 4 is missing.",
-        brute="For each t from 1 to n, check `t in tickets` on the list: each check is O(n), so O(n^2). A set makes each check O(1), so O(n). (The math trick n(n+1)/2 minus the sum is O(n) time and O(1) space.)",
+        brute="""For each t from 1 to n, check `t in tickets` on the list: each check is O(n), so O(n^2). A set makes each check O(1), so O(n). (The math trick n(n+1)/2 minus the sum is O(n) time and O(1) space.)
+
+In code:
+
+```python
+class Solution:
+    def missing_ticket(self, tickets: List[int]) -> int:
+        n = len(tickets) + 1
+        for t in range(1, n + 1):
+            if t not in tickets:  # O(n) search in a list
+                return t
+```""",
         insight="n is one more than the number of tickets you hold. Put the tickets in a set, then find the number from 1 to n that is not in it.",
         trace="""Example 1, tickets = [3, 1, 5, 2].
 
@@ -1156,7 +1380,23 @@ Return "cat".""",
     ),
     "br-compress-runs": dict(
         restate="You get a string of letters. Replace each run of the same letter with the letter and the run length. \"aaabcc\" becomes \"a3b1c2\". Letters that repeat but are not neighbors are separate runs.",
-        brute="For each run you could count ahead with an inner loop; that is still O(n) overall since each character is visited once. Building the result with `out += ...` in a loop can be O(n^2) for long strings, so collect pieces in a list and join once.",
+        brute="""For each run you could count ahead with an inner loop; that is still O(n) overall since each character is visited once. Building the result with `out += ...` in a loop can be O(n^2) for long strings, so collect pieces in a list and join once.
+
+In code:
+
+```python
+class Solution:
+    def compress(self, s: str) -> str:
+        out = ""
+        i = 0
+        while i < len(s):
+            j = i
+            while j < len(s) and s[j] == s[i]:
+                j += 1
+            out += s[i] + str(j - i)
+            i = j
+        return out
+```""",
         insight="Track the current run (its letter and length). When the letter changes, save the finished run and start a new one. The last run never sees a change, so save it after the loop.",
         trace="""Example 1, s = "aaabcc".
 

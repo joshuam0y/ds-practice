@@ -64,8 +64,10 @@ PROBLEM fields (required unless marked optional)
   starter      optional starter code (generated from fn/params/ret if missing)
   learn        REQUIRED "Learn this problem" walkthrough, shown before the learner codes:
                  dict(restate=markdown: the problem again in plain everyday words, what goes in and what comes out,
-                      brute=markdown: the most obvious approach, a tiny bit of code or pseudocode, and WHY it is slow
-                            (its Big-O and what that means at the max input size),
+                      brute=markdown: the most obvious approach, WHY it is slow (its Big-O and what that means at the max
+                            input size), and its FULL code as a ```python block with class Solution (or the design
+                            class). Never pseudocode: the build runs it on every example and hidden test. If it is
+                            too slow for the biggest tests, end the text with BRUTE_SLOW_NOTE,
                       insight=markdown: the key observation that leads to the pattern, and how the problem statement
                               hints at it,
                       trace=markdown: the fast approach traced step by step on Example 1 (numbered list or a | table |
@@ -88,6 +90,7 @@ import importlib.util
 import json
 import random
 import re
+import signal
 import sys
 from pathlib import Path
 
@@ -132,6 +135,10 @@ PROBLEM_REQUIRED = ["id", "title", "difficulty", "tags", "statement", "examples"
                     "walkthrough", "approach", "complexity", "tests", "learn", "guided"]
 LEARN_REQUIRED = ["restate", "brute", "insight", "trace", "chunks"]
 MIN_HIDDEN = 8
+# Ends the brute force step of problems whose brute force can't finish the biggest hidden tests
+BRUTE_SLOW_NOTE = ("This code is correct and passes the examples, but the biggest hidden tests are too much for it, "
+                   "so Submit can time out. That is why the next steps look for a faster idea.")
+BRUTE_TEST_SECONDS = 0.3
 
 
 class BuildError(Exception):
@@ -198,6 +205,44 @@ def slim(p):
 def run(h, code, p, args, expected=None):
     raw = h["judge"](code, slim(p), json.dumps(args), None if expected is None else json.dumps(expected))
     return json.loads(raw)
+
+
+class TooSlow(BaseException):
+    pass
+
+
+def _too_slow(*_):
+    raise TooSlow()
+
+
+def check_learn_brute(p, cases, run_case):
+    """Runs the full brute force shown in the Learn tab. cases is a list of (args, expected, is_example) and
+    run_case(code, args, expected) returns the judge's result. Returns a list of error strings."""
+    text = p["learn"]["brute"]
+    name = p.get("design") or "Solution"
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", text, re.S) if re.search(rf"^class {name}\b", b, re.M)]
+    if len(blocks) != 1:
+        return [f"learn.brute needs exactly one ```python block with the full class {name}, found {len(blocks)}"]
+    slow_ok = BRUTE_SLOW_NOTE in text
+    for args, expected, is_example in cases:
+        timed = slow_ok and not is_example  # every other case has to finish
+        timed_out = False
+        if timed:
+            old = signal.signal(signal.SIGALRM, _too_slow)
+            signal.setitimer(signal.ITIMER_REAL, BRUTE_TEST_SECONDS)
+        try:
+            r = run_case(blocks[0], args, expected)
+        except TooSlow:
+            timed_out = True
+        finally:
+            if timed:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, old)
+        if timed_out or (timed and not r["pass"] and "TooSlow" in (r.get("error") or "")):
+            continue
+        if not r["pass"]:
+            return [f"the brute force in the Learn tab is wrong on {str(args)[:120]}: {r.get('error') or r.get('gotText')}"]
+    return []
 
 
 def build_problem(p, topic, h, errors, seen_ids):
@@ -279,6 +324,9 @@ def build_problem(p, topic, h, errors, seen_ids):
     for f in LEARN_REQUIRED:
         if not learn.get(f):
             errors.append(f"{where}: learn needs {f}")
+    if learn.get("brute"):
+        cases = [(e["args"], e["expected"], True) for e in examples] + [(t["args"], t["expected"], False) for t in tests if "expected" in t]
+        errors += [f"{where}: {e}" for e in check_learn_brute(p, cases, lambda code, a, x: run(h, code, p, a, x))]
     chunks = learn.get("chunks") or []
     if chunks and not (2 <= len(chunks) <= 10 and all(c.get("code") and c.get("explain") for c in chunks)):
         errors.append(f"{where}: learn.chunks needs 2 to 10 entries, each with code and explain")

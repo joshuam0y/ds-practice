@@ -2478,7 +2478,18 @@ def _hdr(fn_desc):
 LEARN = {
     "py-sum-up-to-n": dict(
         restate="You get one whole number `n`. Add up every number from 1 to n and hand back that total. For n = 4 that is 1 + 2 + 3 + 4 = 10.",
-        brute="The simple loop IS the right approach here: visit each number once and add it. That is O(n) time, and with n at most 1000 that is 1000 tiny steps, instantly fast. (There is also a math shortcut, `n * (n + 1) // 2`, which is O(1), but the goal here is practicing loops.)",
+        brute="""The simple loop IS the right approach here: visit each number once and add it. That is O(n) time, and with n at most 1000 that is 1000 tiny steps, instantly fast. (There is also a math shortcut, `n * (n + 1) // 2`, which is O(1), but the goal here is practicing loops.)
+
+In code:
+
+```python
+class Solution:
+    def sum_up_to(self, n: int) -> int:
+        total = 0
+        for i in range(1, n + 1):  # 1, 2, ..., n
+            total += i
+        return total
+```""",
         insight="A running total: make a variable before the loop, add to it inside, return it after. The only trap is `range`: its stop value is excluded, so to include n you write `range(1, n + 1)`.",
         trace="""Example 1, n = 4. range(1, 5) gives 1, 2, 3, 4.
 
@@ -2498,7 +2509,19 @@ The range is used up, so we return 10.""",
     ),
     "py-count-evens": dict(
         restate="You get a list of whole numbers. Count how many of them are even (divisible by 2) and return that count. For [3, 8, 5, 6] the even ones are 8 and 6, so the answer is 2.",
-        brute="Looking at every number once is already the best possible: you cannot know how many are even without checking each one. O(n) time, O(1) extra space. With 1000 numbers that is 1000 checks.",
+        brute="""Looking at every number once is already the best possible: you cannot know how many are even without checking each one. O(n) time, O(1) extra space. With 1000 numbers that is 1000 checks.
+
+In code:
+
+```python
+class Solution:
+    def count_evens(self, nums: List[int]) -> int:
+        count = 0
+        for x in nums:
+            if x % 2 == 0:  # no remainder means even
+                count += 1
+        return count
+```""",
         insight="A counter plus an `if` inside a loop. The test for even is the remainder operator: `x % 2 == 0`. It also works for 0 and negative numbers in Python.",
         trace="""Example 1, nums = [3, 8, 5, 6].
 
@@ -2517,7 +2540,20 @@ Return 2.""",
     ),
     "py-countdown": dict(
         restate="You get a number `n`. Build the list n, n - 1, ..., 1 and return it. For 5 that is [5, 4, 3, 2, 1]. For 0 it is an empty list.",
-        brute="One loop appending n numbers is already optimal: the answer itself has n items, so you cannot do less than O(n) work.",
+        brute="""One loop appending n numbers is already optimal: the answer itself has n items, so you cannot do less than O(n) work.
+
+In code:
+
+```python
+class Solution:
+    def countdown(self, n: int) -> List[int]:
+        out = []
+        i = n
+        while i >= 1:
+            out.append(i)
+            i -= 1
+        return out
+```""",
         insight="`range` takes a third number, the step. A step of -1 counts down. Stop is still excluded, so to end at 1 you stop at 0: `range(n, 0, -1)`.",
         trace="""Example 1, n = 5. range(5, 0, -1) gives 5, 4, 3, 2, 1.
 
@@ -2534,7 +2570,17 @@ Return 2.""",
     ),
     "py-ends-of-list": dict(
         restate="You get a list with at least one item. Return a two-item list: the first item, then the last item. For [10, 20, 30] that is [10, 30].",
-        brute="No loop needed. Reading a position in a list is O(1), so this is already as fast as it gets.",
+        brute="""No loop needed. Reading a position in a list is O(1), so this is already as fast as it gets.
+
+In code:
+
+```python
+class Solution:
+    def first_and_last(self, nums: List[int]) -> List[int]:
+        first = nums[0]
+        last = nums[len(nums) - 1]  # the last position is length minus 1
+        return [first, last]
+```""",
         insight="Index 0 is the first item and index -1 is the last item. Negative indexes count from the end, so you never have to compute `len(nums) - 1` yourself.",
         trace="""Example 1, nums = [10, 20, 30].
 
@@ -2546,7 +2592,18 @@ Return 2.""",
     ),
     "py-reverse-text": dict(
         restate="You get a string. Return the same characters in backward order. \"data\" becomes \"atad\".",
-        brute="You could loop and put each character in front of a growing result, but that rebuilds the string every step (O(n^2) for long strings). The slice `s[::-1]` does it in one O(n) pass, which is the best possible since every character must be copied.",
+        brute="""You could loop and put each character in front of a growing result, but that rebuilds the string every step (O(n^2) for long strings). The slice `s[::-1]` does it in one O(n) pass, which is the best possible since every character must be copied.
+
+In code:
+
+```python
+class Solution:
+    def reverse_text(self, s: str) -> str:
+        out = ""
+        for ch in s:
+            out = ch + out
+        return out
+```""",
         insight="A slice has three parts, `[start:stop:step]`. Leaving out start and stop means the whole string; step -1 means walk backward.",
         trace="""Example 1, s = "data" (indexes 0 d, 1 a, 2 t, 3 a).
 
@@ -2559,7 +2616,18 @@ Return 2.""",
     ),
     "py-first-k-items": dict(
         restate="You get a list and a number k. Return the first k items. If the list is shorter than k, return the whole list. [4, 8, 15, 16] with k = 2 gives [4, 8].",
-        brute="A loop over `range(k)` reading `nums[i]` works only if you also guard against k being too big (or it crashes with IndexError). The slice does the same O(k) copy with no special case, so it is both simpler and as fast.",
+        brute="""A loop over `range(k)` reading `nums[i]` works only if you also guard against k being too big (or it crashes with IndexError). The slice does the same O(k) copy with no special case, so it is both simpler and as fast.
+
+In code:
+
+```python
+class Solution:
+    def first_k(self, nums: List[int], k: int) -> List[int]:
+        out = []
+        for i in range(min(k, len(nums))):
+            out.append(nums[i])
+        return out
+```""",
         insight="`nums[:k]` means \"from the start up to index k, not including k\", which is exactly k items. Slices never raise IndexError: asking for more than exists just stops at the end.",
         trace="""Example 1, nums = [4, 8, 15, 16], k = 2.
 
@@ -2571,7 +2639,20 @@ Return 2.""",
     ),
     "py-word-count": dict(
         restate="You get a sentence that may have extra spaces between words or at the ends. Return how many words it has. \"the  quick fox \" has 3.",
-        brute="You could walk character by character and count where a word starts. That works and is O(n). `split()` does the same O(n) scan for you, so it is the cleaner choice, not a faster one.",
+        brute="""You could walk character by character and count where a word starts. That works and is O(n). `split()` does the same O(n) scan for you, so it is the cleaner choice, not a faster one.
+
+In code:
+
+```python
+class Solution:
+    def count_words(self, s: str) -> int:
+        count, inside = 0, False
+        for ch in s:
+            if ch != " " and not inside:
+                count += 1
+            inside = ch != " "
+        return count
+```""",
         insight="`split()` with no argument splits on any run of whitespace and throws away empty pieces. Then the answer is just the length of that list.",
         trace="""Example 1, s = "the  quick fox ".
 
@@ -2583,7 +2664,17 @@ Return 2.""",
     ),
     "py-tidy-text": dict(
         restate="You get some text. Remove spaces at the very start and end, and make every letter lowercase. Return the cleaned text. \"  Data Science \" becomes \"data science\".",
-        brute="There is nothing to optimize: each method makes one O(n) pass over the string. The only real trap is forgetting that strings can't change, so you must use the returned value.",
+        brute="""There is nothing to optimize: each method makes one O(n) pass over the string. The only real trap is forgetting that strings can't change, so you must use the returned value.
+
+In code:
+
+```python
+class Solution:
+    def tidy(self, s: str) -> str:
+        trimmed = s.strip()      # a new string with no spaces at the ends
+        small = trimmed.lower()  # another new string, all lowercase
+        return small
+```""",
         insight="`strip()` removes outer whitespace, `lower()` lowercases, and both **return new strings**. You can chain them: `s.strip().lower()`.",
         trace="""Example 1, s = "  Data Science ".
 
@@ -2595,7 +2686,20 @@ Return 2.""",
     ),
     "py-dash-join": dict(
         restate="You get a list of words. Glue them into one string with a dash between each neighbor. [\"2026\", \"01\", \"13\"] becomes \"2026-01-13\".",
-        brute="A loop that does `out += w + \"-\"` leaves an extra dash at the end and rebuilds the string each step. `join` puts separators only between items and builds the result once, in O(total length).",
+        brute="""A loop that does `out += w + "-"` leaves an extra dash at the end and rebuilds the string each step. `join` puts separators only between items and builds the result once, in O(total length).
+
+In code:
+
+```python
+class Solution:
+    def join_with_dashes(self, words: List[str]) -> str:
+        out = ""
+        for i, w in enumerate(words):
+            if i > 0:
+                out += "-"
+            out += w
+        return out
+```""",
         insight="`separator.join(list)` is called on the separator string. It never adds a separator before the first item or after the last.",
         trace="""Example 1, words = ["2026", "01", "13"].
 
@@ -2607,7 +2711,19 @@ Return 2.""",
     ),
     "py-keep-positives": dict(
         restate="You get a list of numbers. Return a new list with only the numbers bigger than 0, in the same order. [3, -1, 0, 5] gives [3, 5].",
-        brute="One pass with append is optimal: every number must be checked once, O(n).",
+        brute="""One pass with append is optimal: every number must be checked once, O(n).
+
+In code:
+
+```python
+class Solution:
+    def keep_positives(self, nums: List[int]) -> List[int]:
+        out = []
+        for x in nums:
+            if x > 0:
+                out.append(x)
+        return out
+```""",
         insight="The filter pattern: start an empty list, loop, `append` the items that pass the test. Zero is not positive, so the test is `x > 0`.",
         trace="""Example 1, nums = [3, -1, 0, 5].
 
@@ -2626,7 +2742,18 @@ Return [3, 5].""",
     ),
     "py-remove-value": dict(
         restate="You get a list and a target value. Return a new list with every copy of the target removed, others in the same order. [2, 2, 3] without 2 is [3].",
-        brute="The tempting way is `nums.remove(x)` inside a loop over nums. It is buggy (removing shifts items so the loop skips the next one) and slow (each remove is O(n), so O(n^2) total). Building a new list is correct and O(n).",
+        brute="""The tempting way is `nums.remove(x)` inside a loop over nums. It is buggy (removing shifts items so the loop skips the next one) and slow (each remove is O(n), so O(n^2) total). Building a new list is correct and O(n).
+
+A slow version that is correct:
+
+```python
+class Solution:
+    def without_value(self, nums: List[int], target: int) -> List[int]:
+        out = list(nums)  # work on a copy
+        while target in out:    # O(n) search
+            out.remove(target)  # O(n) removal of the first match
+        return out
+```""",
         insight="Never change a list while looping over it. Instead, filter into a new list: keep everything that is **not** the target.",
         trace="""Example 1, nums = [2, 2, 3], target = 2.
 
@@ -2644,7 +2771,18 @@ Return [3]. Both 2s are gone, with no skipping.""",
     ),
     "py-double-in-place": dict(
         restate="You get a list. Change that same list so every value is twice as big. Do not return anything; the judge looks at the list afterwards. [1, 2, 3] becomes [2, 4, 6].",
-        brute="Building a new doubled list is O(n) too, but it does not change the list the judge is looking at, so it fails. You must write into the original list, which is still one O(n) pass.",
+        brute="""Building a new doubled list is O(n) too, but it does not change the list the judge is looking at, so it fails. You must write into the original list, which is still one O(n) pass.
+
+In code:
+
+```python
+class Solution:
+    def double_all(self, nums: List[int]) -> None:
+        doubled = []
+        for x in nums:
+            doubled.append(x * 2)
+        nums[:] = doubled  # copy back into the original list, so the judge sees it
+```""",
         insight="`for x in nums: x *= 2` only changes the name x, not the list. To change the list, loop over positions with `range(len(nums))` and assign `nums[i] = ...`.",
         trace="""Example 1, nums = [1, 2, 3].
 
@@ -2657,7 +2795,19 @@ Return [3]. Both 2s are gone, with no skipping.""",
     ),
     "py-letter-tally": dict(
         restate="You get a string. Return a dict saying how many times each character appears. \"abca\" gives {'a': 2, 'b': 1, 'c': 1}.",
-        brute="For each distinct character you could call `s.count(ch)`, but each count scans the whole string: O(n * k) for k distinct characters. One loop that bumps a dict entry is O(n).",
+        brute="""For each distinct character you could call `s.count(ch)`, but each count scans the whole string: O(n * k) for k distinct characters. One loop that bumps a dict entry is O(n).
+
+In code:
+
+```python
+class Solution:
+    def letter_counts(self, s: str) -> Dict[str, int]:
+        counts = {}
+        for ch in s:
+            if ch not in counts:
+                counts[ch] = s.count(ch)  # scans the whole string again
+        return counts
+```""",
         insight="The counting pattern: `counts[ch] = counts.get(ch, 0) + 1`. `.get(ch, 0)` returns 0 for a key that is not there yet, which avoids KeyError.",
         trace="""Example 1, s = "abca".
 
@@ -2676,7 +2826,23 @@ Return the dict.""",
     ),
     "py-price-lookup": dict(
         restate="You get product names, their prices (same positions), and a list of names someone asks about. Return the price for each asked name, or -1 if it is not sold. Asking for bagel, soup, tea from {tea: 3, bagel: 4} gives [4, -1, 3].",
-        brute="For each query, search the names list: `names.index(q)`. Each search is O(n), so q queries cost O(n * q). With 500 of each that is 250,000 steps; at real sizes like 10^5 each it would be 10^10, far too slow.",
+        brute="""For each query, search the names list: `names.index(q)`. Each search is O(n), so q queries cost O(n * q). With 500 of each that is 250,000 steps; at real sizes like 10^5 each it would be 10^10, far too slow.
+
+In code:
+
+```python
+class Solution:
+    def prices_for(self, names: List[str], prices: List[int], queries: List[str]) -> List[int]:
+        out = []
+        for q in queries:
+            price = -1  # the answer if the name is never found
+            for i in range(len(names)):
+                if names[i] == q:
+                    price = prices[i]
+                    break
+            out.append(price)
+        return out
+```""",
         insight="When you look things up many times, build a dict once (O(n)), then each lookup is O(1). Total O(n + q). Use `.get(q, -1)` so a missing name gives -1 instead of KeyError.",
         trace="""Example 1.
 
@@ -2691,7 +2857,21 @@ Return the dict.""",
     ),
     "py-group-by-first-letter": dict(
         restate="You get a list of words. Put words with the same first letter into the same list, and return a dict from letter to that list. Keep input order inside each list. [ana, ben, abe] gives {a: [ana, abe], b: [ben]}.",
-        brute="For each distinct letter you could scan all words again to collect matches: O(n * k). One pass that drops each word into its group is O(n).",
+        brute="""For each distinct letter you could scan all words again to collect matches: O(n * k). One pass that drops each word into its group is O(n).
+
+In code:
+
+```python
+class Solution:
+    def group_by_initial(self, words: List[str]) -> Dict[str, List[str]]:
+        groups = {}
+        for w in words:
+            letter = w[0]
+            if letter not in groups:
+                # scan every word again to collect this letter's group
+                groups[letter] = [other for other in words if other[0] == letter]
+        return groups
+```""",
         insight="The grouping pattern: the first time you see a key, give it an empty list; then always append. Without creating the list first, `groups[key].append` raises KeyError.",
         trace="""Example 1, words = ["ana", "ben", "abe"].
 
@@ -2708,7 +2888,19 @@ Return the dict.""",
     ),
     "py-distinct-count": dict(
         restate="You get a list of numbers. Return how many different values there are. [4, 4, 2, 4] has two different values, 2 and 4.",
-        brute="For each value, check if you have seen it in a list of seen values: `x not in seen_list` is O(n), so the whole thing is O(n^2). A set does the membership check in O(1), making it O(n).",
+        brute="""For each value, check if you have seen it in a list of seen values: `x not in seen_list` is O(n), so the whole thing is O(n^2). A set does the membership check in O(1), making it O(n).
+
+In code:
+
+```python
+class Solution:
+    def count_distinct(self, nums: List[int]) -> int:
+        seen = []
+        for x in nums:
+            if x not in seen:
+                seen.append(x)
+        return len(seen)
+```""",
         insight="A set keeps only one copy of each value. `len(set(nums))` is the number of distinct values.",
         trace="""Example 1, nums = [4, 4, 2, 4].
 
@@ -2719,7 +2911,19 @@ Return the dict.""",
     ),
     "py-has-repeat": dict(
         restate="You get a list. Return True if any value shows up twice or more, otherwise False. [1, 2, 1] is True.",
-        brute="Compare every pair with two nested loops: O(n^2). For 1000 numbers that is about 500,000 comparisons, and for 10^5 it would be 5 billion.",
+        brute="""Compare every pair with two nested loops: O(n^2). For 1000 numbers that is about 500,000 comparisons, and for 10^5 it would be 5 billion.
+
+In code:
+
+```python
+class Solution:
+    def has_repeat(self, nums: List[int]) -> bool:
+        for i in range(len(nums)):
+            for j in range(i + 1, len(nums)):
+                if nums[i] == nums[j]:
+                    return True
+        return False
+```""",
         insight="Remember what you have seen in a set. For each value ask \"is it already in the set?\" (O(1)). Check first, then add. Total O(n).",
         trace="""Example 1, nums = [1, 2, 1].
 
@@ -2735,7 +2939,20 @@ Return the dict.""",
     ),
     "py-shared-values": dict(
         restate="You get two lists. Return the values that appear in both, each once, sorted smallest first. [1, 2, 2, 3] and [2, 3, 4] share [2, 3].",
-        brute="For each x in a, check `x in b` on the list: O(len(a) * len(b)). With 1000 each that is a million checks. Sets make each check O(1), and set intersection does it all at once in O(n).",
+        brute="""For each x in a, check `x in b` on the list: O(len(a) * len(b)). With 1000 each that is a million checks. Sets make each check O(1), and set intersection does it all at once in O(n).
+
+In code:
+
+```python
+class Solution:
+    def shared_values(self, a: List[int], b: List[int]) -> List[int]:
+        out = []
+        for x in a:
+            if x in b and x not in out:
+                out.append(x)
+        out.sort()
+        return out
+```""",
         insight="Set operations: `set(a) & set(b)` keeps values in both. Sets have no order, so finish with `sorted(...)`, which returns a list.",
         trace="""Example 1.
 
@@ -2747,7 +2964,15 @@ Return the dict.""",
     ),
     "py-min-and-max": dict(
         restate="You get a non-empty list. Return the smallest and the largest value together, as a pair. [3, 9, 1] gives (1, 9).",
-        brute="Calling `min(nums)` and `max(nums)` is two O(n) passes, which is perfectly fine. Doing both in one loop is the same O(n), and it practices multiple assignment and returning a tuple.",
+        brute="""Calling `min(nums)` and `max(nums)` is two O(n) passes, which is perfectly fine. Doing both in one loop is the same O(n), and it practices multiple assignment and returning a tuple.
+
+In code:
+
+```python
+class Solution:
+    def min_max(self, nums: List[int]) -> Tuple[int, int]:
+        return (min(nums), max(nums))
+```""",
         insight="Track two values in one loop. Start both at `nums[0]` (a real value), never at 0, or an all-negative list would give a wrong max.",
         trace="""Example 1, nums = [3, 9, 1].
 
@@ -2766,7 +2991,16 @@ Return (1, 9), shown as [1, 9].""",
     ),
     "py-closest-point": dict(
         restate="You get a list of [x, y] points. Return the point nearest to (0, 0). On a tie, the earlier point wins. Among [3, 4], [1, 1], [-2, 0], the closest is [1, 1].",
-        brute="One pass computing each distance is already optimal, O(n). Sorting all points by distance would work too but costs O(n log n) for no reason.",
+        brute="""One pass computing each distance is already optimal, O(n). Sorting all points by distance would work too but costs O(n log n) for no reason.
+
+In code:
+
+```python
+class Solution:
+    def closest_to_origin(self, points: List[List[int]]) -> List[int]:
+        by_distance = sorted(points, key=lambda p: p[0] ** 2 + p[1] ** 2)
+        return by_distance[0]
+```""",
         insight="Unpack each point as `for x, y in points`. Compare squared distances `x * x + y * y` (same order as real distances, no square root needed). Replace the best only when strictly smaller, so ties keep the earlier point.",
         trace="""Example 1, points = [[3, 4], [1, 1], [-2, 0]].
 
@@ -2785,7 +3019,21 @@ Return [1, 1].""",
     ),
     "py-first-negative-index": dict(
         restate="You get a list. Return the position of the first negative number, or -1 if there is none. In [5, -2, 7, -1] the first negative is at position 1.",
-        brute="A single scan that stops at the first negative is optimal, O(n). Building a list of all negative positions first would also work but does extra work.",
+        brute="""A single scan that stops at the first negative is optimal, O(n). Building a list of all negative positions first would also work but does extra work.
+
+In code:
+
+```python
+class Solution:
+    def first_negative(self, nums: List[int]) -> int:
+        negatives = []
+        for i in range(len(nums)):
+            if nums[i] < 0:
+                negatives.append(i)
+        if negatives:
+            return negatives[0]
+        return -1
+```""",
         insight="`enumerate` gives (index, value) pairs. Return the index the moment the value is negative; put `return -1` after the loop.",
         trace="""Example 1, nums = [5, -2, 7, -1].
 
@@ -2797,7 +3045,18 @@ Return [1, 1].""",
     ),
     "py-add-lists": dict(
         restate="You get two lists of the same length. Return a list where each item is the sum of the items at the same position. [1, 2, 3] and [10, 20, 30] give [11, 22, 33].",
-        brute="A loop over `range(len(a))` reading `a[i] + b[i]` is fine and also O(n). `zip` is the same speed but cleaner and avoids index typos.",
+        brute="""A loop over `range(len(a))` reading `a[i] + b[i]` is fine and also O(n). `zip` is the same speed but cleaner and avoids index typos.
+
+In code:
+
+```python
+class Solution:
+    def add_lists(self, a: List[int], b: List[int]) -> List[int]:
+        out = []
+        for i in range(len(a)):
+            out.append(a[i] + b[i])
+        return out
+```""",
         insight="`zip(a, b)` walks both lists side by side, giving pairs (a[0], b[0]), (a[1], b[1]), ... Unpack each pair and add.",
         trace="""Example 1.
 
@@ -2811,7 +3070,15 @@ Return [1, 1].""",
     ),
     "py-top-scorer": dict(
         restate="You get names and scores lined up by position. Return the name with the highest score; on a tie, the earliest. With ana 70, ben 95, cy 95 the answer is ben.",
-        brute="`names[scores.index(max(scores))]` is two O(n) passes and also correct (index finds the first max). One zip loop is the same O(n) and shows the tie rule clearly.",
+        brute="""`names[scores.index(max(scores))]` is two O(n) passes and also correct (index finds the first max). One zip loop is the same O(n) and shows the tie rule clearly.
+
+In code:
+
+```python
+class Solution:
+    def top_scorer(self, names: List[str], scores: List[int]) -> str:
+        return names[scores.index(max(scores))]
+```""",
         insight="Walk both lists together with `zip` and keep a best-so-far. Use strictly greater `>` so an equal score later does not replace the earlier leader.",
         trace="""Example 1.
 
@@ -2830,7 +3097,21 @@ Return "ben".""",
     ),
     "py-sort-by-length": dict(
         restate="You get a list of words. Return them ordered from shortest to longest. Words of the same length keep the order they had. [kiwi, fig, plum, banana] becomes [fig, kiwi, plum, banana].",
-        brute="You could write your own sort, but Python's built-in sort is O(n log n) and stable, which is the best a comparison sort can do. Use it.",
+        brute="""You could write your own sort, but Python's built-in sort is O(n log n) and stable, which is the best a comparison sort can do. Use it.
+
+In code:
+
+```python
+class Solution:
+    def by_length(self, words: List[str]) -> List[str]:
+        out = list(words)
+        # bubble sort: swap neighbors that are in the wrong order, over and over
+        for i in range(len(out)):
+            for j in range(len(out) - 1 - i):
+                if len(out[j]) > len(out[j + 1]):  # ">" and not ">=", so ties keep their order
+                    out[j], out[j + 1] = out[j + 1], out[j]
+        return out
+```""",
         insight="`sorted(words, key=len)` compares words by their length. Python's sort is **stable**: equal keys keep their original order, which is exactly the tie rule.",
         trace="""Example 1. Keys (lengths): kiwi 4, fig 3, plum 4, banana 6.
 
@@ -2843,7 +3124,22 @@ Result [fig, kiwi, plum, banana].""",
     ),
     "py-sort-pairs-by-second": dict(
         restate="You get a list of pairs [a, b]. Sort them by b from small to large; if b ties, smaller a first. [[1, 3], [2, 1], [0, 3]] becomes [[2, 1], [0, 3], [1, 3]].",
-        brute="Writing your own bubble sort is O(n^2). The built-in sort with a key is O(n log n).",
+        brute="""Writing your own bubble sort is O(n^2). The built-in sort with a key is O(n log n).
+
+In code:
+
+```python
+class Solution:
+    def sort_by_second(self, pairs: List[List[int]]) -> List[List[int]]:
+        out = list(pairs)
+        # bubble sort: swap neighbors that are in the wrong order, over and over
+        for i in range(len(out)):
+            for j in range(len(out) - 1 - i):
+                left, right = out[j], out[j + 1]
+                if (left[1], left[0]) > (right[1], right[0]):
+                    out[j], out[j + 1] = right, left
+        return out
+```""",
         insight="A tuple key sorts by several rules at once: `key=lambda p: (p[1], p[0])` compares b first and only looks at a when b ties.",
         trace="""Example 1. Keys: [1, 3] -> (3, 1), [2, 1] -> (1, 2), [0, 3] -> (3, 0).
 
@@ -2856,7 +3152,18 @@ Result [[2, 1], [0, 3], [1, 3]].""",
     ),
     "py-rank-players": dict(
         restate="You get player names and their scores. Return the names from highest score to lowest; equal scores go in alphabetical order. cy 80, ana 95, ben 95 gives [ana, ben, cy].",
-        brute="`reverse=True` looks tempting but also reverses the name tie-break (ben before ana). The fix is not a slower method, it is a better key. Sorting is O(n log n) either way.",
+        brute="""`reverse=True` looks tempting but also reverses the name tie-break (ben before ana). The fix is not a slower method, it is a better key. Sorting is O(n log n) either way.
+
+In code:
+
+```python
+class Solution:
+    def rank(self, names: List[str], scores: List[int]) -> List[str]:
+        order = list(range(len(names)))  # positions 0, 1, 2, ...
+        order.sort(key=lambda i: names[i])                 # first sort by the tie-break: name
+        order.sort(key=lambda i: scores[i], reverse=True)  # then by score; ties keep the name order
+        return [names[i] for i in order]
+```""",
         insight="Negate the number in a tuple key: `(-score, name)`. Bigger scores become smaller keys, so they come first, and names still sort A to Z on ties.",
         trace="""Example 1. rows = [(cy, 80), (ana, 95), (ben, 95)]. Keys: (-80, cy), (-95, ana), (-95, ben).
 
@@ -2871,7 +3178,19 @@ Names: [ana, ben, cy].""",
     ),
     "py-odd-squares": dict(
         restate="You get a list of numbers. Return the squares of only the odd ones, in order. [1, 2, 3, 4] gives [1, 9].",
-        brute="A loop with `if` and `append` is the same O(n) work. The comprehension is just a shorter way to write that loop.",
+        brute="""A loop with `if` and `append` is the same O(n) work. The comprehension is just a shorter way to write that loop.
+
+In code:
+
+```python
+class Solution:
+    def odd_squares(self, nums: List[int]) -> List[int]:
+        out = []
+        for x in nums:
+            if x % 2 == 1:
+                out.append(x ** 2)
+        return out
+```""",
         insight="Comprehension shape: `[expression for x in nums if condition]`. Here the expression is `x * x` and the condition is `x % 2 != 0`.",
         trace="""Example 1, nums = [1, 2, 3, 4].
 
@@ -2884,7 +3203,18 @@ Names: [ana, ben, cy].""",
     ),
     "py-length-map": dict(
         restate="You get a list of words. Return a dict from each word to its number of characters. [ana, bo] gives {ana: 3, bo: 2}.",
-        brute="A loop doing `d[w] = len(w)` is the same O(total length). The dict comprehension is the one-line version.",
+        brute="""A loop doing `d[w] = len(w)` is the same O(total length). The dict comprehension is the one-line version.
+
+In code:
+
+```python
+class Solution:
+    def length_map(self, words: List[str]) -> Dict[str, int]:
+        d = {}
+        for w in words:
+            d[w] = len(w)
+        return d
+```""",
         insight="Dict comprehension: `{key: value for x in items}`. A repeated word just sets the same key again.",
         trace="""Example 1, words = ["ana", "bo"].
 
@@ -2895,7 +3225,18 @@ Names: [ana, ben, cy].""",
     ),
     "py-flatten-grid": dict(
         restate="You get a list of rows (each row is a list). Return one flat list of all values, row by row, left to right. [[1, 2], [3]] gives [1, 2, 3].",
-        brute="Two nested loops with append, or `out.extend(row)` per row, are the same O(total cells). Every value must be copied once, so you can't beat that.",
+        brute="""Two nested loops with append, or `out.extend(row)` per row, are the same O(total cells). Every value must be copied once, so you can't beat that.
+
+In code:
+
+```python
+class Solution:
+    def flatten(self, grid: List[List[int]]) -> List[int]:
+        out = []
+        for row in grid:
+            out.extend(row)
+        return out
+```""",
         insight="In a nested comprehension, write the loops in the same order as normal nested loops, outer first: `[x for row in grid for x in row]`.",
         trace="""Example 1, grid = [[1, 2], [3]].
 
@@ -2907,7 +3248,18 @@ Result [1, 2, 3].""",
     ),
     "py-return-not-print": dict(
         restate="You get an age. Return True if it is 18 or more, otherwise False. 20 gives True, 17 gives False.",
-        brute="An `if age >= 18: return True else: return False` works, it is just longer. Either way it is O(1). The real lesson is return vs print.",
+        brute="""An `if age >= 18: return True else: return False` works, it is just longer. Either way it is O(1). The real lesson is return vs print.
+
+In code:
+
+```python
+class Solution:
+    def can_vote(self, age: int) -> bool:
+        if age >= 18:
+            return True
+        else:
+            return False
+```""",
         insight="A comparison like `age >= 18` already is True or False, so return it directly. The judge only sees **returned** values; a print gives back None.",
         trace="""Example 1, age = 20.
 
@@ -2918,7 +3270,21 @@ Result [1, 2, 3].""",
     ),
     "py-helper-digit-sums": dict(
         restate="You get a list of non-negative numbers. Replace each with the sum of its digits. 407 becomes 4 + 0 + 7 = 11. Write a helper for one number and use it for each.",
-        brute="Converting each number to a string and summing `int(d)` for each digit also works and is the same speed. The point is splitting the work into a helper that returns its result.",
+        brute="""Converting each number to a string and summing `int(d)` for each digit also works and is the same speed. The point is splitting the work into a helper that returns its result.
+
+In code:
+
+```python
+class Solution:
+    def digit_sums(self, nums: List[int]) -> List[int]:
+        out = []
+        for x in nums:
+            total = 0
+            for d in str(x):  # "407" gives "4", "0", "7"
+                total += int(d)
+            out.append(total)
+        return out
+```""",
         insight="A helper method solves the small problem (one number) and **returns** the result. The main method calls it with `self.digit_sum(x)` for every x. Digits come from `n % 10` (last digit) and `n //= 10` (drop it).",
         trace="""Example 1, nums = [407, 12, 5]. Inside digit_sum(407):
 
@@ -2936,7 +3302,21 @@ Same for 12 gives 3 and 5 gives 5. Result [11, 3, 5].""",
     ),
     "py-early-exit": dict(
         restate="You get a list of words and a number k. Return the first word with more than k letters, or \"\" if there is none. With k = 3 in [hi, data, science], the answer is data.",
-        brute="Building a list of every long word and taking the first also works but keeps scanning after the answer is known. An early return stops right away; worst case is still O(n).",
+        brute="""Building a list of every long word and taking the first also works but keeps scanning after the answer is known. An early return stops right away; worst case is still O(n).
+
+In code:
+
+```python
+class Solution:
+    def first_long_word(self, words: List[str], k: int) -> str:
+        longs = []
+        for w in words:
+            if len(w) > k:
+                longs.append(w)  # keeps going even after the first match
+        if longs:
+            return longs[0]
+        return ""
+```""",
         insight="`return` inside a loop ends the whole function immediately. The \"not found\" answer goes **after** the loop, never in an `else` inside it.",
         trace="""Example 1, k = 3.
 
@@ -2948,7 +3328,24 @@ Same for 12 gives 3 and 5 gives 5. Result [11, 3, 5].""",
     ),
     "py-tally-class": dict(
         restate="Write a small class. Each object starts empty, `add(x)` records a number, `total()` returns the sum so far, and `how_many()` returns how many numbers were added. Add 5 and 3, then total is 8 and how_many is 2.",
-        brute="You could store every number in a list and compute `sum(self.items)` each time total() is called, which is O(n) per call. Keeping a running sum makes every call O(1).",
+        brute="""You could store every number in a list and compute `sum(self.items)` each time total() is called, which is O(n) per call. Keeping a running sum makes every call O(1).
+
+In code:
+
+```python
+class Tally:
+    def __init__(self):
+        self.items = []  # every number ever added
+
+    def add(self, x: int) -> None:
+        self.items.append(x)
+
+    def total(self) -> int:
+        return sum(self.items)  # adds everything up again on each call
+
+    def how_many(self) -> int:
+        return len(self.items)
+```""",
         insight="Anything that must survive between method calls lives on `self`. Set it up in `__init__`, update it in `add`, read it in the getters.",
         trace="""Example 1: Tally(), add(5), add(3), total(), how_many().
 
@@ -2966,7 +3363,17 @@ Same for 12 gives 3 and 5 gives 5. Result [11, 3, 5].""",
     ),
     "py-linked-list-sum": dict(
         restate="You get the first node of a linked list (a chain of nodes, each with a value and a link to the next). Add up all the values. 3 -> 1 -> 4 sums to 8. An empty list (head is None) sums to 0.",
-        brute="Visiting each node once is the only way to see every value, so one walk is optimal: O(n) time, O(1) space. (A recursive version also works but uses O(n) call stack.)",
+        brute="""Visiting each node once is the only way to see every value, so one walk is optimal: O(n) time, O(1) space. (A recursive version also works but uses O(n) call stack.)
+
+In code:
+
+```python
+class Solution:
+    def sum_list(self, head: Optional[ListNode]) -> int:
+        if head is None:
+            return 0
+        return head.val + self.sum_list(head.next)
+```""",
         insight="Walk a linked list with a pointer: `cur = head`, then `while cur is not None:` use `cur.val` and step with `cur = cur.next`.",
         trace="""Example 1, head = 3 -> 1 -> 4.
 
@@ -2985,7 +3392,18 @@ Return 8.""",
     ),
     "py-build-linked-list": dict(
         restate="You get a normal Python list. Build a linked list with the same values in the same order and return its first node. [7, 8, 9] becomes 7 -> 8 -> 9. An empty list returns None.",
-        brute="You could build from the back with `head = ListNode(v, head)` over the reversed list, also O(n). The dummy plus tail method builds front to back and is the template you will reuse in linked list problems.",
+        brute="""You could build from the back with `head = ListNode(v, head)` over the reversed list, also O(n). The dummy plus tail method builds front to back and is the template you will reuse in linked list problems.
+
+In code:
+
+```python
+class Solution:
+    def build(self, values: List[int]) -> Optional[ListNode]:
+        head = None
+        for v in reversed(values):
+            head = ListNode(v, head)
+        return head
+```""",
         insight="A **dummy** node is a fake first node, so attaching the first real node is not a special case. A `tail` pointer always sits on the last node; attach after it, then move it forward. The answer is `dummy.next`.",
         trace="""Example 1, values = [7, 8, 9].
 
@@ -3001,7 +3419,22 @@ Return 8.""",
     ),
     "py-tree-family-sum": dict(
         restate="You get the root of a binary tree (each node has a value and up to two children, left and right). Return the root's value plus its direct children's values; deeper nodes do not count. Root 1 with children 2 and 3 gives 6.",
-        brute="No loop or recursion is needed: we only look at up to three nodes, so it is O(1). The only work is checking for missing children.",
+        brute="""No loop or recursion is needed: we only look at up to three nodes, so it is O(1). The only work is checking for missing children.
+
+In code:
+
+```python
+class Solution:
+    def family_sum(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        total = root.val
+        if root.left is not None:
+            total += root.left.val
+        if root.right is not None:
+            total += root.right.val
+        return total
+```""",
         insight="A missing child is `None`, and reading `.val` on None crashes with AttributeError. So check `root is None` first, then check each child before reading it.",
         trace="""Example 1, root = [1, 2, 3, 10] (root 1, left 2, right 3, and 10 under 2).
 
@@ -3017,7 +3450,17 @@ Return 8.""",
     ),
     "py-leftmost-value": dict(
         restate="You get the root of a non-empty tree. Starting at the root, keep moving to the left child until there is none. Return that node's value. Root 8 -> left 3 -> left 1 gives 1.",
-        brute="The walk is already optimal: it visits one node per level, O(h) for a tree of height h. Searching the whole tree would be O(n) for nothing.",
+        brute="""The walk is already optimal: it visits one node per level, O(h) for a tree of height h. Searching the whole tree would be O(n) for nothing.
+
+In code:
+
+```python
+class Solution:
+    def leftmost(self, root: Optional[TreeNode]) -> int:
+        if root.left is None:
+            return root.val
+        return self.leftmost(root.left)
+```""",
         insight="Same pointer walk as a linked list, but along `.left`. Loop on `cur.left is not None` (not `cur is not None`) so you stop **on** the last node rather than stepping into None.",
         trace="""Example 1, root = [8, 3, 10, 1].
 
@@ -3035,7 +3478,19 @@ Return 1.""",
     ),
     "py-io-passing-positions": dict(
         restate="You get scores and a cutoff. Return the **positions** (indexes) of scores that are at least the cutoff. Scores [55, 90, 40, 70] with cutoff 60 give positions [1, 3].",
-        brute="One pass with enumerate is optimal, O(n). The trap is not speed but output format: returning scores instead of positions.",
+        brute="""One pass with enumerate is optimal, O(n). The trap is not speed but output format: returning scores instead of positions.
+
+In code:
+
+```python
+class Solution:
+    def passing_positions(self, scores: List[int], cutoff: int) -> List[int]:
+        out = []
+        for i in range(len(scores)):
+            if scores[i] >= cutoff:
+                out.append(i)  # the position, not the score
+        return out
+```""",
         insight="Read the Output line: [1, 3] are indexes, not scores. You need both the position and the value, which is exactly what `enumerate` gives.",
         trace="""Example 1, cutoff = 60.
 
@@ -3052,7 +3507,18 @@ Return 1.""",
     ),
     "py-io-zero-negatives": dict(
         restate="You get a list. Change that same list so every negative number becomes 0. Return nothing; the judge reads the list afterwards. [3, -1, 2] becomes [3, 0, 2].",
-        brute="Building a new list like `[max(x, 0) for x in nums]` is O(n) but leaves the judge's list unchanged unless you write it back. Writing into each position is the same O(n) and changes the real list.",
+        brute="""Building a new list like `[max(x, 0) for x in nums]` is O(n) but leaves the judge's list unchanged unless you write it back. Writing into each position is the same O(n) and changes the real list.
+
+In code:
+
+```python
+class Solution:
+    def zero_negatives(self, nums: List[int]) -> None:
+        fixed = []
+        for x in nums:
+            fixed.append(max(x, 0))
+        nums[:] = fixed  # write it back into the original list
+```""",
         insight="`-> None` plus \"in place\" means: the Output shown is what the input list must look like after your function runs. Loop over positions and assign `nums[i] = 0`.",
         trace="""Example 1, nums = [3, -1, 2].
 
@@ -3065,7 +3531,23 @@ The judge reads nums: [3, 0, 2].""",
     ),
     "py-io-letter-and-digit": dict(
         restate="You get a string. Return True if it has at least one letter and at least one digit, otherwise False. \"neu2026\" gives True. \"12345\" gives False (no letter).",
-        brute="Two separate scans, one for a letter and one for a digit, are fine (two O(n) passes). One scan with two flags does both at once, still O(n).",
+        brute="""Two separate scans, one for a letter and one for a digit, are fine (two O(n) passes). One scan with two flags does both at once, still O(n).
+
+In code:
+
+```python
+class Solution:
+    def has_letter_and_digit(self, s: str) -> bool:
+        has_letter = False
+        for c in s:
+            if c.isalpha():
+                has_letter = True
+        has_digit = False
+        for c in s:  # a second scan
+            if c.isdigit():
+                has_digit = True
+        return has_letter and has_digit
+```""",
         insight="\"Output: true\" in a problem means return the Python bool `True` (not the string \"true\"). Two boolean flags that flip to True when you see a letter or a digit, combined with `and`.",
         trace="""Example 1, s = "neu2026".
 

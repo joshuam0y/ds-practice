@@ -1816,10 +1816,36 @@ Tiny example: 4 students, one pair `[0, 1]`. Students 0 and 1 are one circle, 2 
         brute="""A naive idea: for every pair of students, check whether some chain of friendships connects them, and then group them.
 
 ```python
-for a in range(n):
-    for b in range(n):
-        if path_exists(a, b):   # its own search, O(n + E)
-            ...
+class Solution:
+    def count_groups(self, n: int, edges: List[List[int]]) -> int:
+        friends = {i: [] for i in range(n)}
+        for a, b in edges:
+            friends[a].append(b)
+            friends[b].append(a)
+
+        def path_exists(start, goal):  # a full search for one pair
+            seen = {start}
+            stack = [start]
+            while stack:
+                u = stack.pop()
+                if u == goal:
+                    return True
+                for v in friends[u]:
+                    if v not in seen:
+                        seen.add(v)
+                        stack.append(v)
+            return False
+
+        groups = 0
+        for a in range(n):
+            is_new = True
+            for b in range(a):  # is a connected to anyone we already counted?
+                if path_exists(a, b):
+                    is_new = False
+                    break
+            if is_new:
+                groups += 1
+        return groups
 ```
 
 That is n^2 searches, each O(n + E). With n = 2000 and E = 5000 that is about 4 million searches times thousands of steps: billions of operations. Far too slow, and it repeats the same work over and over.""",
@@ -1849,7 +1875,36 @@ Answer **2**.""",
         restate="""You get a map made of `"1"` (land) and `"0"` (water). Land squares that touch on a side are the same island. Count the islands.
 
 Tiny example: `[["1","0","1"]]` has two separate land squares, so **2** islands.""",
-        brute="""You could compare every land cell with every other land cell and ask "are these connected?", each time running a search. With a 50 x 50 grid that is 2500 cells, so up to about 6 million pairs, each needing a search of up to 2500 cells: around 10^10 steps. Far too slow.""",
+        brute="""You could compare every land cell with every other land cell and ask "are these connected?", each time running a search. With a 50 x 50 grid that is 2500 cells, so up to about 6 million pairs, each needing a search of up to 2500 cells: around 10^10 steps. Far too slow.
+
+In code:
+
+```python
+class Solution:
+    def num_islands(self, grid: List[List[str]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        land = [(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == "1"]
+
+        def connected(start, goal):  # a full search for one pair of cells
+            seen = {start}
+            stack = [start]
+            while stack:
+                r, c = stack.pop()
+                if (r, c) == goal:
+                    return True
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1" and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        stack.append((nr, nc))
+            return False
+
+        islands = 0
+        for i in range(len(land)):
+            # a new island only if it connects to no earlier land cell
+            if not any(connected(land[i], land[j]) for j in range(i)):
+                islands += 1
+        return islands
+```""",
         insight="""A grid is a graph: each cell is a node and its neighbors are up, down, left, right. An island is a connected component, so this is exactly "count the friend circles" on a grid.
 
 Scan every cell. The first time you see unvisited land, it must be a brand new island: count it and run the lesson's **BFS on a grid** to mark the whole island. Words like "connected horizontally or vertically" are the hint.""",
@@ -1875,7 +1930,33 @@ The lesson's first visual animates exactly this grid.""",
         restate="""Same kind of map as island counting (`1` land, `0` water, now as integers), but you must return the **size** of the biggest island, counted in cells. No land means 0.
 
 Tiny example: `[[1,1,0,1]]` has islands of size 2 and 1, so the answer is **2**.""",
-        brute="""For every land cell, run a fresh search to measure the island it belongs to, without remembering anything between searches. An island of k cells gets measured k times, each costing O(k). For a 50 x 50 grid that is all land, that is 2500 searches of 2500 cells: over 6 million steps, and it gets worse quadratically.""",
+        brute="""For every land cell, run a fresh search to measure the island it belongs to, without remembering anything between searches. An island of k cells gets measured k times, each costing O(k). For a 50 x 50 grid that is all land, that is 2500 searches of 2500 cells: over 6 million steps, and it gets worse quadratically.
+
+In code:
+
+```python
+class Solution:
+    def max_area(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def size_from(start):  # measure the island that contains start
+            seen = {start}
+            stack = [start]
+            while stack:
+                r, c = stack.pop()
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1 and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        stack.append((nr, nc))
+            return len(seen)
+
+        best = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    best = max(best, size_from((r, c)))  # measures the same island again and again
+        return best
+```""",
         insight="""Measure each island **once**. A shared `visited` set means a cell is only ever counted by the first search that reaches it.
 
 Recursive DFS fits nicely: the size of the island from a cell is `1 + size from each of the 4 neighbors`, where water, out of bounds and visited cells contribute 0. This is the lesson's **dfs_recursive template** returning a number.""",
@@ -1910,7 +1991,34 @@ def copy(node):
     c.neighbors = [copy(nb) for nb in node.neighbors]
 ```
 
-On any cycle (1 links to 2, 2 links back to 1) this never ends: it copies 1, then 2, then 1 again, forever. Even on a graph without cycles it would make duplicate copies of shared nodes.""",
+On any cycle (1 links to 2, 2 links back to 1) this never ends: it copies 1, then 2, then 1 again, forever. Even on a graph without cycles it would make duplicate copies of shared nodes.
+
+A version that does work lists every node first, then copies them. Searching that list for every link is slow, **O(E * n)**:
+
+```python
+class Solution:
+    def clone_graph(self, node: Optional['Node']) -> Optional['Node']:
+        if node is None:
+            return None
+
+        # 1. Find every node
+        nodes = [node]
+        i = 0
+        while i < len(nodes):
+            for nb in nodes[i].neighbors:
+                if nb not in nodes:  # O(n) search in a list
+                    nodes.append(nb)
+            i += 1
+
+        # 2. Make one copy of each, in the same order
+        copies = [Node(old.val) for old in nodes]
+
+        # 3. Connect the copies
+        for old, new in zip(nodes, copies):
+            for nb in old.neighbors:
+                new.neighbors.append(copies[nodes.index(nb)])  # another O(n) search
+        return copies[0]
+```""",
         insight="""Keep a dictionary `original node -> its copy`. It answers "have I already copied this node?" and "what is its copy?" in O(1). It also works as the visited set for the traversal.
 
 Walk the original graph with the lesson's **BFS template**. When you meet a neighbor for the first time, create its copy. For every edge, link the two **copies**. "Deep copy" in the statement is the hint that you need this mapping.""",
@@ -1936,7 +2044,35 @@ Walk the original graph with the lesson's **BFS template**. When you meet a neig
 Tiny example: `[[2, 1, 1]]`. Minute 1 the middle turns, minute 2 the right one turns: **2**.""",
         brute="""Simulate minute by minute: scan the whole grid, find fresh fruit next to mold, turn them, repeat until nothing changes.
 
-Each minute costs a full scan of R x C cells, and the number of minutes can be as large as R x C (a long winding path of fruit). That is O((R x C)^2). It works for tiny crates but wastes time rescanning cells that cannot change.""",
+Each minute costs a full scan of R x C cells, and the number of minutes can be as large as R x C (a long winding path of fruit). That is O((R x C)^2). It works for tiny crates but wastes time rescanning cells that cannot change.
+
+In code:
+
+```python
+class Solution:
+    def minutes_to_spoil(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        minutes = 0
+        while True:
+            # scan the whole grid for fresh fruit next to mold
+            to_spoil = []
+            fresh = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == 1:
+                        fresh += 1
+                        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 2:
+                                to_spoil.append((r, c))
+                                break
+            if fresh == 0:
+                return minutes
+            if not to_spoil:  # fresh fruit is left but nothing can reach it
+                return -1
+            for r, c in to_spoil:  # change them only after the scan is done
+                grid[r][c] = 2
+            minutes += 1
+```""",
         insight="""Mold spreads one step per minute **in every direction at once**: that is BFS moving in rings. Because many fruits start moldy, put **all** of them in the queue at the start. This is called *multi-source BFS*.
 
 Process the queue one level at a time (the lesson's `for _ in range(len(queue))` trick): one level is one minute. Count fresh fruit at the start so you know at the end whether any survived. "Every minute ... adjacent" is the hint.""",
@@ -1962,7 +2098,34 @@ fresh reached 0, so the loop stops. Answer **4**.""",
         restate="""A floor plan has walls (-1), exits (0) and open rooms (a huge number meaning "unknown"). Replace each open room's number with how many steps it is from the closest exit. Rooms that cannot reach any exit keep the huge number. You change the grid itself and return nothing.
 
 Tiny example: `[[0, INF, INF]]` becomes `[[0, 1, 2]]`.""",
-        brute="""For each open room, run its own BFS until it finds an exit. With R x C rooms and each BFS costing up to R x C, that is O((R x C)^2). On a 30 x 30 floor that is about 800,000 steps, and it grows fast with the grid.""",
+        brute="""For each open room, run its own BFS until it finds an exit. With R x C rooms and each BFS costing up to R x C, that is O((R x C)^2). On a 30 x 30 floor that is about 800,000 steps, and it grows fast with the grid.
+
+In code:
+
+```python
+class Solution:
+    def fill_distances(self, rooms: List[List[int]]) -> None:
+        EMPTY = 2147483647
+        rows, cols = len(rooms), len(rooms[0])
+
+        def nearest_exit(start_r, start_c):  # one BFS for one room
+            seen = {(start_r, start_c)}
+            queue = deque([(start_r, start_c, 0)])
+            while queue:
+                r, c, steps = queue.popleft()
+                if rooms[r][c] == 0:
+                    return steps
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] != -1 and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        queue.append((nr, nc, steps + 1))
+            return EMPTY  # no exit can be reached
+
+        for r in range(rows):
+            for c in range(cols):
+                if rooms[r][c] == EMPTY:
+                    rooms[r][c] = nearest_exit(r, c)
+```""",
         insight="""Turn the question around: instead of every room searching for an exit, let **all exits search outward at the same time**. Multi-source BFS from every exit reaches each room first through its nearest exit, because BFS visits cells in order of distance.
 
 So the first time BFS touches a room, its distance is final. Writing that distance into the grid also marks it visited. Same pattern as the spreading mold problem.""",
@@ -1986,7 +2149,35 @@ Result `[[2,1,0],[1,-1,1],[0,1,-1]]`.""",
         restate="""A board has `"X"` and `"O"` cells. A group of touching `"O"` cells that does **not** reach the outer edge is surrounded, so flip it to `"X"`. Groups touching the edge survive. Change the board in place.
 
 Tiny example: a 3 x 3 board of X with one O in the middle: the O flips, giving all X.""",
-        brute="""For each `"O"` group, run a search to collect it and check whether any cell is on the border; flip it if not. That is actually O(R x C) if you keep a visited set, so it is not slow. The trouble is that it is fiddly: you must finish exploring a whole group before you know whether to flip it, so you need to store the group first.""",
+        brute="""For each `"O"` group, run a search to collect it and check whether any cell is on the border; flip it if not. That is actually O(R x C) if you keep a visited set, so it is not slow. The trouble is that it is fiddly: you must finish exploring a whole group before you know whether to flip it, so you need to store the group first.
+
+In code:
+
+```python
+class Solution:
+    def capture(self, board: List[List[str]]) -> None:
+        rows, cols = len(board), len(board[0])
+        seen = set()
+        for r in range(rows):
+            for c in range(cols):
+                if board[r][c] != "O" or (r, c) in seen:
+                    continue
+                # collect the whole group first
+                group = [(r, c)]
+                seen.add((r, c))
+                touches_border = False
+                for a, b in group:  # the list grows while we loop over it
+                    if a in (0, rows - 1) or b in (0, cols - 1):
+                        touches_border = True
+                    for x, y in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                        if 0 <= x < rows and 0 <= y < cols and board[x][y] == "O" and (x, y) not in seen:
+                            seen.add((x, y))
+                            group.append((x, y))
+                # only now do we know whether to flip it
+                if not touches_border:
+                    for a, b in group:
+                        board[a][b] = "X"
+```""",
         insight="""Flip the question: it is much easier to find the groups that are **safe**. Any O connected to a border O is safe. So start searches only from O cells on the border and mark everything they reach (for example with a temporary letter `"S"`).
 
 After that, every O still on the board is surrounded: flip it to X. Then turn the S marks back into O. "Not on the border" in the statement is the hint to start from the border.""",
@@ -2013,7 +2204,35 @@ X X X X X
         restate="""Each cell has a height. Water flows to neighbors that are the same height or lower. The west ocean touches the top and left edges, the east ocean touches the bottom and right edges. List every cell whose water can reach **both** oceans.
 
 Tiny example: a single cell touches every edge, so the answer is that cell.""",
-        brute="""For every cell, run a search that follows downhill flow and see whether it touches a west edge and an east edge. That is R x C searches, each up to R x C cells: O((R x C)^2). For 30 x 30 that is about 800,000 steps; it explodes on bigger grids.""",
+        brute="""For every cell, run a search that follows downhill flow and see whether it touches a west edge and an east edge. That is R x C searches, each up to R x C cells: O((R x C)^2). For 30 x 30 that is about 800,000 steps; it explodes on bigger grids.
+
+In code:
+
+```python
+class Solution:
+    def both_coasts(self, heights: List[List[int]]) -> List[List[int]]:
+        rows, cols = len(heights), len(heights[0])
+        out = []
+        for r in range(rows):
+            for c in range(cols):
+                # follow the water downhill from this one cell
+                seen = {(r, c)}
+                stack = [(r, c)]
+                west = east = False
+                while stack:
+                    a, b = stack.pop()
+                    if a == 0 or b == 0:
+                        west = True
+                    if a == rows - 1 or b == cols - 1:
+                        east = True
+                    for x, y in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                        if 0 <= x < rows and 0 <= y < cols and (x, y) not in seen and heights[x][y] <= heights[a][b]:
+                            seen.add((x, y))
+                            stack.append((x, y))
+                if west and east:
+                    out.append([r, c])
+        return out
+```""",
         insight="""Reverse the water. Instead of asking "where can this cell drain?", ask "which cells can drain **into** this ocean?". Start at the ocean's edge cells and walk **uphill** (to neighbors that are greater than or equal). Everything you reach can flow down to that ocean.
 
 Do this once for the west ocean and once for the east ocean using multi-source BFS. The answer is the intersection of the two reached sets. This "search backwards from the targets" trick is the same idea as the exits problem.""",
@@ -2034,7 +2253,24 @@ Do this once for the west ocean and once for the east ocean using multi-source B
         restate="""There are `n` courses. Each pair `[a, b]` says "take b before a". Can you take all of them in some order?
 
 Tiny example: `[[1, 0], [0, 1]]` means 1 needs 0 and 0 needs 1. Neither can go first, so **False**.""",
-        brute="""Try every possible order of the n courses and check whether any order respects all the rules. There are n! orders; for n = 10 that is 3.6 million, for n = 20 it is about 2.4 x 10^18. Hopeless.""",
+        brute="""Try every possible order of the n courses and check whether any order respects all the rules. There are n! orders; for n = 10 that is 3.6 million, for n = 20 it is about 2.4 x 10^18. Hopeless.
+
+In code:
+
+```python
+class Solution:
+    def can_finish(self, n: int, prereqs: List[List[int]]) -> bool:
+        for order in permutations(range(n)):  # every possible order of the courses
+            place = {course: i for i, course in enumerate(order)}
+            ok = True
+            for course, needed in prereqs:
+                if place[needed] > place[course]:  # the prerequisite comes too late
+                    ok = False
+                    break
+            if ok:
+                return True
+        return False
+```""",
         insight="""The only thing that makes it impossible is a **cycle**: courses that wait on each other in a loop. So you only need to know whether the prerequisite graph has a cycle.
 
 Kahn's algorithm (the lesson's **topological sort** visual) answers that: count each course's unfinished prerequisites (*in-degree*), repeatedly take a course whose count is 0, and lower the count of the courses it unlocks. If you manage to take all n, there is no cycle. "Must take b before a" is the classic hint for topological sort.""",
@@ -2059,7 +2295,24 @@ taken == n, so **True**.""",
         restate="""Same courses and prerequisite pairs as before, but now return an actual order to take all `n` courses. Any valid order is accepted. If no order exists, return `[]`.
 
 Tiny example: `n = 2`, `[[1, 0]]`: take 0 then 1, so `[0, 1]`.""",
-        brute="""Generate permutations of the courses until one respects every rule. That is up to n! orders, each checked in O(P). For n = 12 that is already 479 million orders.""",
+        brute="""Generate permutations of the courses until one respects every rule. That is up to n! orders, each checked in O(P). For n = 12 that is already 479 million orders.
+
+In code:
+
+```python
+class Solution:
+    def course_order(self, n: int, prereqs: List[List[int]]) -> List[int]:
+        for order in permutations(range(n)):  # every possible order of the courses
+            place = {course: i for i, course in enumerate(order)}
+            ok = True
+            for course, needed in prereqs:
+                if place[needed] > place[course]:  # the prerequisite comes too late
+                    ok = False
+                    break
+            if ok:
+                return list(order)
+        return []
+```""",
         insight="""Kahn's algorithm already produces the order: the sequence in which courses come out of the queue is valid, because a course only enters the queue after **all** its prerequisites were taken.
 
 So this is the previous problem with one extra line: append each popped course to `order`. If `order` ends up shorter than n, there was a cycle and the answer is `[]`.""",
@@ -2082,7 +2335,32 @@ All 4 placed, return **[0, 2, 3, 1]**.""",
         restate="""A network of `n` computers was a tree (connected, no loops), then one extra cable was added, making one loop. Find a cable you can remove to get a tree back; if several work, pick the one listed last.
 
 Tiny example: cables `[[1,3],[2,3],[1,2]]` form a triangle. Removing any works, and `[1,2]` is listed last.""",
-        brute="""Try removing each cable, from the last one backwards, and check whether the remaining cables form a tree with a BFS. That is n removals times an O(n) check: O(n^2). For n = 1000 it is about a million steps, which works but is wasteful.""",
+        brute="""Try removing each cable, from the last one backwards, and check whether the remaining cables form a tree with a BFS. That is n removals times an O(n) check: O(n^2). For n = 1000 it is about a million steps, which works but is wasteful.
+
+In code:
+
+```python
+class Solution:
+    def extra_cable(self, n: int, edges: List[List[int]]) -> List[int]:
+        for skip in range(len(edges) - 1, -1, -1):  # try removing each cable, last one first
+            links = {i: [] for i in range(1, n + 1)}
+            for i in range(len(edges)):
+                if i != skip:
+                    a, b = edges[i]
+                    links[a].append(b)
+                    links[b].append(a)
+            # BFS from 1: can we still reach everything?
+            seen = {1}
+            queue = deque([1])
+            while queue:
+                u = queue.popleft()
+                for v in links[u]:
+                    if v not in seen:
+                        seen.add(v)
+                        queue.append(v)
+            if len(seen) == n:
+                return edges[skip]
+```""",
         insight="""Add the cables one by one. The first cable whose two computers are **already connected** is the one that closes the loop. All other loop cables were added before it, so it is the loop cable that appears last in the list, exactly what the problem asks for.
 
 "Already connected?" while adding edges is the signal for **union-find** (see the union-find section of the Advanced Graphs lesson): `find` tells you which group a computer is in, and `union` merges two groups.""",
@@ -2106,7 +2384,40 @@ Answer **[1, 2]**.""",
         restate="""Given `n` nodes and some undirected edges, decide whether they form one tree: everything connected and no loops.
 
 Tiny example: 3 nodes with edges `[[0,1],[1,2]]` is a path, so **True**. Adding `[2,0]` makes a loop, so **False**.""",
-        brute="""Check "no loop" with a cycle-finding DFS that tracks parents, and separately check "connected" with another search. That is already O(n + E), so the brute force is not slow. It is just easy to get wrong: detecting cycles in undirected graphs means remembering which edge you came in on.""",
+        brute="""Check "no loop" with a cycle-finding DFS that tracks parents, and separately check "connected" with another search. That is already O(n + E), so the brute force is not slow. It is just easy to get wrong: detecting cycles in undirected graphs means remembering which edge you came in on.
+
+In code:
+
+```python
+class Solution:
+    def is_tree(self, n: int, edges: List[List[int]]) -> bool:
+        links = {i: [] for i in range(n)}
+        for a, b in edges:
+            links[a].append(b)
+            links[b].append(a)
+
+        def has_loop(node, came_from, seen):  # DFS that remembers where it came from
+            seen.add(node)
+            for nb in links[node]:
+                if nb == came_from:  # the edge we just used is not a loop
+                    continue
+                if nb in seen or has_loop(nb, node, seen):
+                    return True
+            return False
+
+        def count_reachable():  # a second, separate search
+            seen = {0}
+            stack = [0]
+            while stack:
+                u = stack.pop()
+                for v in links[u]:
+                    if v not in seen:
+                        seen.add(v)
+                        stack.append(v)
+            return len(seen)
+
+        return not has_loop(0, -1, set()) and count_reachable() == n
+```""",
         insight="""Use a counting fact: a tree with n nodes has exactly **n - 1 edges**. With exactly n - 1 edges, "connected" and "no loop" become the same thing. So:
 
 1. If `len(edges) != n - 1`, return False right away.
@@ -2129,7 +2440,30 @@ The lesson's **bfs template** plus one line of arithmetic.""",
         restate="""You know some ratios like `usd / eur = 2`. For each question `x / y`, work out the value from the known ratios, or answer -1.0 if you cannot.
 
 Tiny example: `a / b = 2` and `b / c = 3` means `a / c = 2 * 3 = 6`.""",
-        brute="""Derive every possible ratio up front: repeatedly combine any two known ratios that share a variable until nothing new appears (like Floyd-Warshall). With V variables that is O(V^3). It works here because the inputs are tiny, but it computes many ratios nobody asked about.""",
+        brute="""Derive every possible ratio up front: repeatedly combine any two known ratios that share a variable until nothing new appears (like Floyd-Warshall). With V variables that is O(V^3). It works here because the inputs are tiny, but it computes many ratios nobody asked about.
+
+In code:
+
+```python
+class Solution:
+    def answer_ratios(self, pairs: List[List[str]], rates: List[float], queries: List[List[str]]) -> List[float]:
+        known = {}  # (x, y) -> x divided by y
+        for (a, b), rate in zip(pairs, rates):
+            known[(a, b)] = rate
+            known[(b, a)] = 1 / rate
+            known[(a, a)] = 1.0
+            known[(b, b)] = 1.0
+
+        names = {name for pair in pairs for name in pair}
+        # if x/mid and mid/y are known, then x/y is their product
+        for mid in names:
+            for x in names:
+                for y in names:
+                    if (x, mid) in known and (mid, y) in known and (x, y) not in known:
+                        known[(x, y)] = known[(x, mid)] * known[(mid, y)]
+
+        return [known.get((x, y), -1.0) for x, y in queries]
+```""",
         insight="""Draw a graph: each variable is a node, and `a / b = k` gives an edge a -> b with weight k and an edge b -> a with weight 1 / k. Then `x / y` is the **product of weights along any path** from x to y, because the middle variables cancel: (x / m) * (m / y) = x / y.
 
 So each query is a BFS from x that carries the running product. Unknown variables or no path means -1.0. Words like "ratio", "exchange rate", "a / b" hint at a weighted graph.""",
@@ -2155,7 +2489,39 @@ Edges: usd -> eur (2), eur -> usd (0.5), eur -> gbp (4), gbp -> eur (0.25).
         restate="""A square board is numbered 1 to n*n snaking up from the bottom left. Each turn you move 1 to 6 squares ahead (your choice). Landing on a chute or ladder carries you to its destination. What is the fewest number of turns to reach the last square? -1 if impossible.
 
 Tiny example: on a 2 x 2 board with no chutes or ladders, one roll of 3 takes you from 1 to 4: **1** turn.""",
-        brute="""Try every sequence of rolls with recursion, keeping the shortest that reaches the end. With 6 choices per turn and maybe 20 turns, that is 6^20, about 3.6 x 10^15 sequences. Chutes can even send you backward forever.""",
+        brute="""Try every sequence of rolls with recursion, keeping the shortest that reaches the end. With 6 choices per turn and maybe 20 turns, that is 6^20, about 3.6 x 10^15 sequences. Chutes can even send you backward forever.
+
+In code:
+
+```python
+class Solution:
+    def fewest_rolls(self, board: List[List[int]]) -> int:
+        n = len(board)
+        target = n * n
+
+        def land_on(square):  # follow a ladder or chute if there is one
+            q, rem = divmod(square - 1, n)
+            row = n - 1 - q
+            col = rem if q % 2 == 0 else n - 1 - rem
+            return board[row][col] if board[row][col] != -1 else square
+
+        def can_reach(square, turns):  # try every sequence of this many rolls
+            if square == target:
+                return True
+            if turns == 0:
+                return False
+            for roll in range(1, 7):
+                if square + roll <= target and can_reach(land_on(square + roll), turns - 1):
+                    return True
+            return False
+
+        for turns in range(target + 1):  # 0 turns, then 1, then 2: the first success is the shortest
+            if can_reach(1, turns):
+                return turns
+        return -1
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Every turn costs exactly 1, and you want the **fewest** turns. That is BFS on a graph where each square is a node and its neighbors are the (up to) six squares you can end the turn on.
 
 The only tricky part is converting a square number to a row and column, because rows alternate direction. "Fewest moves" with equal-cost moves is the BFS signal from the lesson.""",
@@ -2181,7 +2547,32 @@ Square 9 is popped while `turns` is 2, so the answer is **2**.""",
         restate="""Change a start word into a goal word one letter at a time, where every word after the start must be in a given list. Return how many words the shortest chain has (counting both ends), or 0 if impossible.
 
 Tiny example: `hit -> hot` with list `["hot"]` is a 2-word chain.""",
-        brute="""BFS where, for each word, you compare it against **every** word in the list to find the ones that differ by one letter. With N = 1000 words of length L, that is N comparisons per word, N^2 x L overall: about 6 million character checks for this size, and 25 x 10^9 if the list had 50,000 words like real word games.""",
+        brute="""BFS where, for each word, you compare it against **every** word in the list to find the ones that differ by one letter. With N = 1000 words of length L, that is N comparisons per word, N^2 x L overall: about 6 million character checks for this size, and 25 x 10^9 if the list had 50,000 words like real word games.
+
+In code:
+
+```python
+class Solution:
+    def chain_length(self, start: str, goal: str, words: List[str]) -> int:
+        def one_letter_apart(a, b):
+            different = 0
+            for x, y in zip(a, b):
+                if x != y:
+                    different += 1
+            return different == 1
+
+        length = {start: 1}  # word -> chain length to reach it
+        queue = deque([start])
+        while queue:
+            word = queue.popleft()
+            if word == goal:
+                return length[word]
+            for other in words:  # compare against every word in the list
+                if other not in length and one_letter_apart(word, other):
+                    length[other] = length[word] + 1
+                    queue.append(other)
+        return 0
+```""",
         insight="""Two words are neighbors when they match everywhere except one position. Replace that position with a wildcard: `cold` and `cord` both become `co*d`. So group words into **buckets** by each of their wildcard patterns. Neighbors are exactly the other words in your buckets: a dictionary lookup instead of a scan.
 
 "Shortest chain" with each change costing the same is BFS (the lesson's **bfs_shortest template**, counting levels).""",

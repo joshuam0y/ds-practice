@@ -1060,8 +1060,18 @@ Tiny example: appetites [2, 5], snacks [3]. The 3 can make the appetite-2 kid ha
         brute="""Try every way to hand out snacks: for each kid, try every unused snack or nothing.
 
 ```python
-def best(kid, used):
-    # try giving kid each unused snack, recurse
+class Solution:
+    def most_happy_kids(self, greed: List[int], sizes: List[int]) -> int:
+        def best(kid, used):  # most happy kids from this kid onward
+            if kid == len(greed):
+                return 0
+            most = best(kid + 1, used)  # give this kid nothing
+            for j in range(len(sizes)):
+                if j not in used and sizes[j] >= greed[kid]:
+                    most = max(most, 1 + best(kid + 1, used | {j}))
+            return most
+
+        return best(0, set())
 ```
 
 The number of ways explodes (roughly n! assignments). With 30,000 kids that is unthinkable. Even a smarter matching algorithm is O(n * m) or worse, around 10^9 steps at the max size.""",
@@ -1084,7 +1094,27 @@ Snacks run out. Return kid = 2.""",
 Tiny example: prices [1, 5]. Buy at 1, sell at 5, profit 4.""",
         brute="""Try every set of buy and sell days, recursively: each day you either act or wait.
 
-That's 2 choices per day, so O(2^n). With 30,000 days that's a number with thousands of digits. A DP with two states (holding or not) is O(n) and correct, but greedy is even simpler.""",
+That's 2 choices per day, so O(2^n). With 30,000 days that's a number with thousands of digits. A DP with two states (holding or not) is O(n) and correct, but greedy is even simpler.
+
+In code:
+
+```python
+class Solution:
+    def max_profit(self, prices: List[int]) -> int:
+        n = len(prices)
+
+        def go(day, holding):  # best profit from this day on
+            if day == n:
+                return 0
+            wait = go(day + 1, holding)
+            if holding:
+                act = prices[day] + go(day + 1, False)   # sell today
+            else:
+                act = -prices[day] + go(day + 1, True)   # buy today
+            return max(wait, act)
+
+        return go(0, False)
+```""",
         insight="""**"As many times as you like"** is the hint: there's no limit to protect, so never skip a profit.
 
 Any climb from day a to day b equals the sum of the one-day changes in between (the middle prices cancel). So the best total is simply the sum of all positive one-day changes. Greedy choice from the lesson's template: at each step take the local gain if it is positive.""",
@@ -1106,10 +1136,16 @@ Tiny example: [1, 0, 3]. From square 0 you reach square 1, whose limit is 0. Stu
         brute="""From every square, try every jump length recursively, or fill a table `ok[j]` by looping over every jump from every reachable square.
 
 ```python
-for i in range(n):
-    if ok[i]:
-        for j in range(i + 1, i + nums[i] + 1):
-            ok[j] = True
+class Solution:
+    def can_reach_end(self, nums: List[int]) -> bool:
+        n = len(nums)
+        ok = [False] * n  # ok[i]: can we reach square i?
+        ok[0] = True
+        for i in range(n):
+            if ok[i]:
+                for j in range(i + 1, min(n, i + nums[i] + 1)):  # every square we can jump to
+                    ok[j] = True
+        return ok[-1]
 ```
 
 That's O(n * max jump). With 10^4 squares and jumps up to 10^5, about 10^9 steps. Too slow.""",
@@ -1137,9 +1173,15 @@ Tiny example: [3, 1, 1, 1]. One jump of 3 lands on the end, so 1.""",
         brute="""DP: `best[j]` = fewest jumps to reach j. For each i, update every j it can reach.
 
 ```python
-for i in range(n):
-    for j in range(i + 1, min(n, i + nums[i] + 1)):
-        best[j] = min(best[j], best[i] + 1)
+class Solution:
+    def fewest_hops(self, nums: List[int]) -> int:
+        n = len(nums)
+        best = [inf] * n  # best[j]: fewest jumps to reach j
+        best[0] = 0
+        for i in range(n):
+            for j in range(i + 1, min(n, i + nums[i] + 1)):  # every square i can jump to
+                best[j] = min(best[j], best[i] + 1)
+        return best[-1]
 ```
 
 O(n * max jump): up to 10^4 x 1000 = 10^7, which passes but is wasteful, and the greedy is a clean O(n).""",
@@ -1167,13 +1209,19 @@ Tiny example: gas [3, 1], cost [2, 2]. Start at 0: 3 - 2 = 1 left, then 1 + 1 - 
         brute="""Try every start and simulate the full circle.
 
 ```python
-for s in range(n):
-    tank = 0
-    for k in range(n):
-        j = (s + k) % n
-        tank += gas[j] - cost[j]
-        if tank < 0: break
-    else: return s
+class Solution:
+    def pick_start(self, gas: List[int], cost: List[int]) -> int:
+        n = len(gas)
+        for s in range(n):  # try every start
+            tank = 0
+            for k in range(n):  # drive the full circle
+                j = (s + k) % n
+                tank += gas[j] - cost[j]
+                if tank < 0:  # ran out
+                    break
+            else:  # the loop never hit break: we made it around
+                return s
+        return -1
 ```
 
 O(n^2). With 10^5 stops that's 10^10 steps, far too many.""",
@@ -1202,8 +1250,17 @@ Tiny example: "aabc" can be cut into "aa", "b", "c", so [2, 1, 1].""",
         brute="""Try a cut after each position and check whether any letter shows up on both sides.
 
 ```python
-if not (set(s[:i + 1]) & set(s[i + 1:])):
-    cut here
+class Solution:
+    def chunk_sizes(self, s: str) -> List[int]:
+        sizes = []
+        start = 0  # where the current chunk begins
+        for i in range(len(s)):
+            left = set(s[:i + 1])
+            right = set(s[i + 1:])
+            if not (left & right):  # no letter is on both sides, so cut here
+                sizes.append(i + 1 - start)
+                start = i + 1
+        return sizes
 ```
 
 Each check builds sets of the whole string, so O(n^2) overall. At 500 characters that's fine, but it hides the idea, and at bigger sizes it breaks down.""",
@@ -1230,7 +1287,24 @@ This is the "running state" from the greedy template: one number (`end`) that on
 Tiny example: [1, 5, 1] and [5, 1, 1] combine to [5, 5, 1]. If the target is [5, 5, 1], the answer is True.""",
         brute="""Try every subset of triples, take the element-wise max of the subset, and compare with the target.
 
-That's 2^n subsets. With 10^5 triples, 2^100000 is beyond hopeless.""",
+That's 2^n subsets. With 10^5 triples, 2^100000 is beyond hopeless.
+
+In code:
+
+```python
+class Solution:
+    def can_form(self, triples: List[List[int]], target: List[int]) -> bool:
+        n = len(triples)
+        for mask in range(1, 1 << n):  # every subset except the empty one
+            merged = [0, 0, 0]
+            for i in range(n):
+                if mask >> i & 1:
+                    for k in range(3):  # element-wise max
+                        merged[k] = max(merged[k], triples[i][k])
+            if merged == list(target):
+                return True
+        return False
+```""",
         insight="""Max can only go **up**. So a triple with any value above the target in the same spot can never be used: it would push that spot too high forever. Call it poison and skip it.
 
 Every other triple is safe to merge in: it can't push anything past the target. So just merge all safe triples and see whether each of the 3 spots hits the target exactly, which means some safe triple has the target value in that spot. Greedy idea: "take everything that can't hurt".""",
@@ -1250,7 +1324,32 @@ All three spots matched. Return True.""",
 Tiny example: cards [3, 1, 2, 4], size 2: groups [1, 2] and [3, 4], so True.""",
         brute="""Backtracking: pick a card, try every run it could belong to, remove those cards, recurse, undo if it fails.
 
-With 10^4 cards, the number of branches can grow exponentially. Too slow and hard to reason about.""",
+With 10^4 cards, the number of branches can grow exponentially. Too slow and hard to reason about.
+
+In code:
+
+```python
+class Solution:
+    def can_split_runs(self, hand: List[int], group_size: int) -> bool:
+        def go(cards):  # can these cards be split into runs?
+            if not cards:
+                return True
+            card = cards[0]
+            # try every run this card could belong to
+            for low in range(card - group_size + 1, card + 1):
+                rest = list(cards)
+                ok = True
+                for v in range(low, low + group_size):
+                    if v not in rest:
+                        ok = False
+                        break
+                    rest.remove(v)
+                if ok and go(rest):
+                    return True
+            return False
+
+        return go(hand)
+```""",
         insight="""Look at the **smallest** card. Nothing is smaller, so it can't sit in the middle or end of a run: it **must start one**. That's a forced, safe choice (the greedy step).
 
 So go through values in sorted order with a Counter. For each value with `need` copies still unused, build `need` runs starting there at once, subtracting `need` from each of the next `group_size` values. If any value is short, fail.""",
@@ -1272,7 +1371,29 @@ Return True.""",
 Tiny example: "(*" is balanced if the star is ')'.""",
         brute="""Try every replacement of every star (3 choices each) and check the result with a counter.
 
-With k stars that's 3^k strings. For 100 characters, 3^100 is about 5 x 10^47. Impossible.""",
+With k stars that's 3^k strings. For 100 characters, 3^100 is about 5 x 10^47. Impossible.
+
+In code:
+
+```python
+class Solution:
+    def can_balance(self, s: str) -> bool:
+        stars = [i for i, ch in enumerate(s) if ch == "*"]
+        for choice in product(["(", ")", ""], repeat=len(stars)):  # 3 choices per star
+            t = list(s)
+            for i, ch in zip(stars, choice):
+                t[i] = ch
+            depth = 0
+            ok = True
+            for ch in "".join(t):
+                depth += 1 if ch == "(" else -1
+                if depth < 0:  # closed something that was never opened
+                    ok = False
+                    break
+            if ok and depth == 0:
+                return True
+        return False
+```""",
         insight="""For plain parentheses you'd keep one counter of open brackets. With stars, the counter could be many values at once, but they always form a **range** `[lo, hi]`. Track just the two ends:
 
 - '(' : both go up. ')' : both go down. '*' : lo down, hi up.
@@ -1298,7 +1419,25 @@ End: lo == 0, return True.""",
 Tiny example: [1, 2]: give [1, 2], total 3.""",
         brute="""Start everyone at 1 and keep fixing violations (raise a kid who should have more than a neighbor) until nothing changes.
 
-Each sweep is O(n) and a long decreasing run needs up to n sweeps, so O(n^2). With 2 x 10^4 kids that's 4 x 10^8 steps. Too slow.""",
+Each sweep is O(n) and a long decreasing run needs up to n sweeps, so O(n^2). With 2 x 10^4 kids that's 4 x 10^8 steps. Too slow.
+
+In code:
+
+```python
+class Solution:
+    def fewest_treats(self, ratings: List[int]) -> int:
+        n = len(ratings)
+        treats = [1] * n
+        changed = True
+        while changed:  # keep sweeping until nothing is wrong
+            changed = False
+            for i in range(n):
+                for j in (i - 1, i + 1):  # left and right neighbor
+                    if 0 <= j < n and ratings[i] > ratings[j] and treats[i] <= treats[j]:
+                        treats[i] = treats[j] + 1
+                        changed = True
+        return sum(treats)
+```""",
         insight="""Each kid has two separate rules: one about the left neighbor and one about the right. Solve them separately and combine:
 
 1. Left to right: if I beat my left neighbor, I need left + 1.

@@ -2120,10 +2120,13 @@ Tiny example: in `[7, 2, 11]` with target 9, the 7 (position 0) and the 2 (posit
         brute="""Try every pair:
 
 ```python
-for i in range(n):
-    for j in range(i + 1, n):
-        if nums[i] + nums[j] == target:
-            return [i, j]
+class Solution:
+    def pair_positions(self, nums: List[int], target: int) -> List[int]:
+        n = len(nums)
+        for i in range(n):
+            for j in range(i + 1, n):  # start after i, so a position is never paired with itself
+                if nums[i] + nums[j] == target:
+                    return [i, j]
 ```
 
 That checks about n * n / 2 pairs, so it is **O(n^2)**. With n = 10^4 that is about 5 * 10^7 pair checks: slow in Python and a red flag in an interview.""",
@@ -2166,11 +2169,14 @@ Tiny example: `[4, 1, 7, 1]` has 1 twice, so `True`. `[10, 20, 30]` has no repea
         brute="""Compare every pair:
 
 ```python
-for i in range(n):
-    for j in range(i + 1, n):
-        if nums[i] == nums[j]:
-            return True
-return False
+class Solution:
+    def has_repeat(self, nums: List[int]) -> bool:
+        n = len(nums)
+        for i in range(n):
+            for j in range(i + 1, n):
+                if nums[i] == nums[j]:
+                    return True
+        return False
 ```
 
 That is **O(n^2)**. With n = 10^5 that is about 5 * 10^9 comparisons, which would take minutes in Python.""",
@@ -2207,7 +2213,15 @@ This is exactly the **seen_before** template from the lesson. Words that hint at
 Tiny example: "listen" and "silent" use l, i, s, t, e, n once each, so `True`. "aab" vs "abb": both use a and b, but the counts differ, so `False`.""",
         brute="""Sort both and compare: `sorted(s) == sorted(t)`. This is correct and short, but sorting costs **O(n log n)**.
 
-A worse brute force: for each character of s, find and remove one matching character from t (a list). Each find is O(n), so that is **O(n^2)**: about 2.5 * 10^9 steps for n = 5 * 10^4.""",
+A worse brute force: for each character of s, find and remove one matching character from t (a list). Each find is O(n), so that is **O(n^2)**: about 2.5 * 10^9 steps for n = 5 * 10^4.
+
+In code:
+
+```python
+class Solution:
+    def same_letters(self, s: str, t: str) -> bool:
+        return sorted(s) == sorted(t)
+```""",
         insight="""Order doesn't matter, only **how many of each letter**. Counting is a hash map job: letter -> count. Count s, then spend those counts on t. If t ever needs a letter that has run out, the answer is False.
 
 This uses the "how many?" side of the lesson (dict or `Counter`). Hint words: "rearrange", "same number of times".""",
@@ -2252,7 +2266,20 @@ This uses the "how many?" side of the lesson (dict or `Counter`). Hint words: "r
         restate="""You want to spell a note by cutting letters out of a magazine string. Each cut-out letter can be used once. Can you spell the whole note?
 
 Tiny example: note "cab", clippings "abcd": you have a c, an a and a b, so `True`. Note "moon" needs two o's but "mon" has one, so `False`.""",
-        brute="""For each letter of the note, search the clippings for an unused copy and cross it out. Each search is O(m), so the total is **O(n * m)**: up to 10^10 steps at 10^5 each.""",
+        brute="""For each letter of the note, search the clippings for an unused copy and cross it out. Each search is O(m), so the total is **O(n * m)**: up to 10^10 steps at 10^5 each.
+
+In code:
+
+```python
+class Solution:
+    def can_build(self, note: str, clippings: str) -> bool:
+        unused = list(clippings)
+        for letter in note:
+            if letter not in unused:  # O(m) search
+                return False
+            unused.remove(letter)     # cross out one copy
+        return True
+```""",
         insight="""Only counts matter: the note needs some number of each letter, the clippings supply some number. Count the supply once with a `Counter`, then subtract what the note needs. This is the same counting idea as "Same Letters, Different Order", but here the note can be shorter than the supply.
 
 Hint words: "each letter can be used at most once".""",
@@ -2284,7 +2311,21 @@ Hint words: "each letter can be used at most once".""",
         restate="""Can you turn s into t by swapping letters with a fixed code? The code must be consistent: a letter always turns into the same character, and two different letters can't turn into the same character.
 
 Tiny example: "foot" -> "beer" works (f->b, o->e, t->r). "ab" -> "cc" fails because a and b would both become c.""",
-        brute="""For each position i, compare it with every other position j: if `s[i] == s[j]` then `t[i]` must equal `t[j]`, and vice versa. That is **O(n^2)**: about 2.5 * 10^9 pair checks for n = 5 * 10^4.""",
+        brute="""For each position i, compare it with every other position j: if `s[i] == s[j]` then `t[i]` must equal `t[j]`, and vice versa. That is **O(n^2)**: about 2.5 * 10^9 pair checks for n = 5 * 10^4.
+
+In code:
+
+```python
+class Solution:
+    def consistent_cipher(self, s: str, t: str) -> bool:
+        n = len(s)
+        for i in range(n):
+            for j in range(i + 1, n):
+                # both pairs must match, or neither pair may match
+                if (s[i] == s[j]) != (t[i] == t[j]):
+                    return False
+        return True
+```""",
         insight="""Build the code as you go with a dict: letter of s -> letter of t. A conflict is a letter that already has a different target. But one dict misses the second rule ("ab" -> "cc" passes it), so keep a **second dict** for the reverse direction.
 
 Hint words: "same letter always becomes the same", "two different letters never become the same": that is a one-to-one mapping, checked both ways.""",
@@ -2319,7 +2360,24 @@ No conflicts, return `True`.""",
     ),
     "pattern-word-match": dict(
         restate="""A pattern like "abba" and a sentence like "up down down up". Does the sentence follow the pattern? Each letter stands for one word, the same letter always means the same word, and different letters mean different words. The word count must equal the letter count.""",
-        brute="""Compare every pair of positions i, j: letters equal must mean words equal, and words equal must mean letters equal. **O(n^2)** pairs. With at most 300 letters that is fine in practice, but the dict method is O(n) and cleaner.""",
+        brute="""Compare every pair of positions i, j: letters equal must mean words equal, and words equal must mean letters equal. **O(n^2)** pairs. With at most 300 letters that is fine in practice, but the dict method is O(n) and cleaner.
+
+In code:
+
+```python
+class Solution:
+    def follows_pattern(self, pattern: str, s: str) -> bool:
+        words = s.split()
+        if len(words) != len(pattern):
+            return False
+        n = len(words)
+        for i in range(n):
+            for j in range(i + 1, n):
+                # equal letters need equal words, and different letters need different words
+                if (pattern[i] == pattern[j]) != (words[i] == words[j]):
+                    return False
+        return True
+```""",
         insight="""This is the consistent cipher again, with words in place of letters. Split the sentence, check the counts match, then keep **two dicts** (letter -> word and word -> letter) and reject the first conflict.
 
 Hint words: "same letter always means the same word" and "different letters always mean different words".""",
@@ -2361,7 +2419,17 @@ Return `True`.""",
 Tiny example: `[4, 7, 4]`: 4 has 2 of 3 ballots, more than half, so return 4.""",
         brute="""For each candidate, count its ballots with `votes.count(v)`: each count is O(n), so **O(n^2)** total, about 2.5 * 10^9 steps for n = 5 * 10^4.
 
-A better first answer: count everything once with a `Counter` and take the largest. That is O(n) time but O(n) extra space. The follow-up asks for O(1) space.""",
+A better first answer: count everything once with a `Counter` and take the largest. That is O(n) time but O(n) extra space. The follow-up asks for O(1) space.
+
+In code:
+
+```python
+class Solution:
+    def winner(self, votes: List[int]) -> int:
+        for v in votes:
+            if votes.count(v) > len(votes) // 2:  # count scans every ballot
+                return v
+```""",
         insight="""Pair up ballots for different candidates and throw both away. The winner has more ballots than everyone else combined, so it can never run out of ballots first: it is the survivor.
 
 You can do the cancelling in one pass with just two variables: a `candidate` and a `count` (its unmatched lead). This is called Boyer-Moore voting. Hint words: "more than half" is the guarantee that makes it work.""",
@@ -2395,7 +2463,17 @@ Return 4.""",
         restate="""A sorted list may have repeats, like `[1, 1, 2]`. Rewrite the front of the same list so it holds each value once, in order (`[1, 2, ...]`), and return how many distinct values there are (2). Whatever is left after them doesn't matter.""",
         brute="""Build `sorted(set(nums))` and copy it into the front. That is O(n log n) time and O(n) extra space, and it ignores the rule to work in place.
 
-Another brute force deletes each repeat with `nums.pop(i)`, but each pop shifts the rest of the list: **O(n^2)**.""",
+Another brute force deletes each repeat with `nums.pop(i)`, but each pop shifts the rest of the list: **O(n^2)**.
+
+In code:
+
+```python
+class Solution:
+    def squash(self, nums: List[int]) -> int:
+        vals = sorted(set(nums))
+        nums[:len(vals)] = vals
+        return len(vals)
+```""",
         insight="""The list is **sorted**, so repeats sit next to each other. A value is new exactly when it differs from the last value you kept.
 
 Use two indexes (the fast and slow pointers idea): `read` scans every value, `write` marks where the next kept value goes. Hint words: "sorted" and "in place".""",
@@ -2430,7 +2508,15 @@ Return 2, and `nums[:2]` is `[1, 2]`.""",
 Tiny example: `first = [1, 4, 9, 0, 0]` (m = 3), `second = [2, 10]` -> first becomes `[1, 2, 4, 9, 10]`.""",
         brute="""Copy in and sort: `first[:] = sorted(first[:m] + second)`. That is **O((m + n) log(m + n))** and uses extra space. It works, but it ignores that both lists are already sorted.
 
-Merging from the front in place is the trap: writing into `first[0]` overwrites a value you haven't used yet, so you would have to shift everything right, O(m * n).""",
+Merging from the front in place is the trap: writing into `first[0]` overwrites a value you haven't used yet, so you would have to shift everything right, O(m * n).
+
+In code:
+
+```python
+class Solution:
+    def merge_into(self, first: List[int], m: int, second: List[int], n: int) -> None:
+        first[:] = sorted(first[:m] + second)
+```""",
         insight="""The free space is at the **back**. So merge from the back: compare the largest remaining values of both lists and put the bigger one in the last free slot. A slot you write into is always either empty or a value already moved, so nothing gets lost.
 
 This is a two pointer idea (one pointer per list, plus a write pointer). Hint words: "sorted", "in place", "placeholder zeros at the end".""",
@@ -2468,7 +2554,18 @@ This is a two pointer idea (one pointer per list, plus a write pointer). Hint wo
         restate="""Several file names. Find the longest beginning that all of them share. If even the first character differs, return an empty string.
 
 Tiny example: "report_q1", "report_q2", "repo" all start with "repo", so the answer is "repo".""",
-        brute="""Take the first name and try every prefix from longest to shortest, checking `all(n.startswith(p) for n in names)` each time. Each check is O(total characters), and you may try up to L prefixes: **O(L * total)**. With 200 names of length 200 that's around 8 * 10^6 steps: not terrible, but wasteful.""",
+        brute="""Take the first name and try every prefix from longest to shortest, checking `all(n.startswith(p) for n in names)` each time. Each check is O(total characters), and you may try up to L prefixes: **O(L * total)**. With 200 names of length 200 that's around 8 * 10^6 steps: not terrible, but wasteful.
+
+In code:
+
+```python
+class Solution:
+    def shared_start(self, names: List[str]) -> str:
+        p = names[0]
+        while not all(n.startswith(p) for n in names):
+            p = p[:-1]
+        return p
+```""",
         insight="""Check **column by column**: is character i the same in every name? The first column where some name disagrees (or a name runs out) ends the prefix. Using the shortest name as the reference means you never index past the end of any name.
 
 This is a straightforward scan, not a hash map trick: sometimes the best solution is just careful indexing.""",
@@ -2502,7 +2599,18 @@ The loop ends without a mismatch, so return the whole shortest name: "repo".""",
         restate="""Turn a Roman numeral into a number. Add the symbol values, except when a smaller symbol comes right before a bigger one: then the smaller one is subtracted.
 
 Tiny example: "XIV" is X (10) + IV (5 - 1 = 4) = 14.""",
-        brute="""Replace each subtractive pair with its long form first ("IV" -> "IIII", "CM" -> "DCCCC", ...) and then add all symbols. That works, but you have to remember six special cases. The input is at most 15 characters, so any approach is fast; the goal here is clean logic.""",
+        brute="""Replace each subtractive pair with its long form first ("IV" -> "IIII", "CM" -> "DCCCC", ...) and then add all symbols. That works, but you have to remember six special cases. The input is at most 15 characters, so any approach is fast; the goal here is clean logic.
+
+In code:
+
+```python
+class Solution:
+    def roman_value(self, s: str) -> int:
+        for a, b in (("CM", "DCCCC"), ("CD", "CCCC"), ("XC", "LXXXX"), ("XL", "XXXX"), ("IX", "VIIII"), ("IV", "IIII")):
+            s = s.replace(a, b)
+        v = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+        return sum(v[c] for c in s)
+```""",
         insight="""A symbol is subtracted **exactly when the next symbol is larger**. So one pass, looking one character ahead, handles every case without special-casing IV, IX, XL and the rest.
 
 A dict holds the seven symbol values: the "lookup table" use of a hash map.""",
@@ -2539,7 +2647,22 @@ Return 14.""",
         restate="""Find where a phrase first appears inside a line of text. Return the starting index, or -1 if it isn't there. Don't use the built-in `find`.
 
 Tiny example: in "error at disk error", "error" first starts at index 0.""",
-        brute="""Try every start position and compare character by character. This **is** the standard answer here: O(n * m) in the worst case, which is fine for these limits in practice. Faster algorithms exist (KMP, Rabin-Karp: O(n + m)) but are rarely expected for an Easy; mention them if asked.""",
+        brute="""Try every start position and compare character by character. This **is** the standard answer here: O(n * m) in the worst case, which is fine for these limits in practice. Faster algorithms exist (KMP, Rabin-Karp: O(n + m)) but are rarely expected for an Easy; mention them if asked.
+
+In code:
+
+```python
+class Solution:
+    def locate(self, line: str, phrase: str) -> int:
+        n, m = len(line), len(phrase)
+        for start in range(n - m + 1):
+            matched = 0
+            while matched < m and line[start + matched] == phrase[matched]:
+                matched += 1
+            if matched == m:  # every character matched
+                return start
+        return -1
+```""",
         insight="""The phrase can only start at positions 0 through `n - m` (after that it wouldn't fit). At each start, compare a slice of length m with the phrase. The first match is the answer.
 
 The detail that trips people: the loop bound. `range(n - m + 1)` includes the last start `n - m`.""",
@@ -2680,14 +2803,17 @@ Tiny example: `["ab", "ba", "c"]` becomes `[["ab", "ba"], ["c"]]`. "ab" and "ba"
         brute="""Compare every word with every pile you have so far, and check "same letters?" by sorting both:
 
 ```python
-piles = []
-for w in words:
-    for pile in piles:
-        if sorted(pile[0]) == sorted(w):
-            pile.append(w)
-            break
-    else:
-        piles.append([w])
+class Solution:
+    def bucket_words(self, words: List[str]) -> List[List[str]]:
+        piles = []
+        for w in words:
+            for pile in piles:
+                if sorted(pile[0]) == sorted(w):  # same letters?
+                    pile.append(w)
+                    break
+            else:  # the loop never hit break: no pile fits, so start a new one
+                piles.append([w])
+        return piles
 ```
 
 With n words this compares each word against up to n piles: **O(n^2 * m log m)** for words of length m. At n = 10^4 that is about 10^8 comparisons, each sorting up to 100 letters. Far too slow.""",
@@ -2734,8 +2860,11 @@ Tiny example: trades `[1, 1, 2]`, k = 1. ID 1 appears twice, ID 2 once, so the a
         brute="""For each distinct ID, count it by scanning the whole list, then sort IDs by count:
 
 ```python
-ids = sorted(set(trades), key=lambda x: -trades.count(x))
-return ids[:k]
+class Solution:
+    def top_k(self, trades: List[int], k: int) -> List[int]:
+        # count(x) scans the whole list for every distinct ID
+        ids = sorted(set(trades), key=lambda x: trades.count(x), reverse=True)
+        return ids[:k]
 ```
 
 `trades.count(x)` is O(n) and runs once per distinct ID, so this is **O(n * d)** where d is the number of distinct IDs. At n = 10^5 with many distinct IDs, that approaches 10^10 steps. Counting once with a Counter and sorting fixes most of it (O(n log n)), and buckets get it to O(n).""",
@@ -2785,12 +2914,17 @@ Tiny example: `[2, 3, 4]` gives `[12, 8, 6]`: position 0 multiplies 3 and 4, pos
         brute="""For each index, loop over all the others and multiply:
 
 ```python
-for i in range(n):
-    p = 1
-    for j in range(n):
-        if j != i:
-            p *= nums[j]
-    out.append(p)
+class Solution:
+    def others_product(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        out = []
+        for i in range(n):
+            p = 1
+            for j in range(n):
+                if j != i:  # skip the number itself
+                    p *= nums[j]
+            out.append(p)
+        return out
 ```
 
 That is **O(n^2)**. At n = 10^5 that is 10^10 multiplications, far too slow. (Multiplying everything once and dividing by `nums[i]` is O(n), but the problem forbids division, and it breaks when a value is 0.)""",
@@ -2847,9 +2981,28 @@ Tiny example: if row 0 has a 1 in column 0 and another 1 in column 8, the board 
         brute="""Compare every filled cell with every other filled cell: if they hold the same digit and share a row, column, or box, fail.
 
 ```python
-for each pair of filled cells (a, b):
-    if same digit and (same row or same column or same box):
-        return False
+class Solution:
+    def board_ok(self, board: List[List[str]]) -> bool:
+        # 1. Collect every filled cell as (row, column, digit)
+        cells = []
+        for r in range(9):
+            for c in range(9):
+                if board[r][c] != ".":
+                    cells.append((r, c, board[r][c]))
+
+        # 2. Compare every pair of filled cells once
+        for i in range(len(cells)):
+            for j in range(i + 1, len(cells)):
+                r1, c1, d1 = cells[i]
+                r2, c2, d2 = cells[j]
+                same_row = r1 == r2
+                same_col = c1 == c2
+                same_box = r1 // 3 == r2 // 3 and c1 // 3 == c2 // 3
+                if d1 == d2 and (same_row or same_col or same_box):
+                    return False
+
+        # 3. No pair broke a rule
+        return True
 ```
 
 With up to 81 cells that is about 3,240 pairs. The board size is fixed, so this is technically O(1) and would pass. The point of the problem is the clean O(81) one-pass version using sets, which is what interviewers want to see.""",
@@ -2903,7 +3056,23 @@ Tiny example: `[3, 1, 2, 9]` contains 1, 2, 3, so the answer is 3.""",
 
 Option 2: sort, then walk and count runs of neighbors that differ by 1. That is **O(n log n)**, fine in practice, but the problem asks for O(n).
 
-At n = 10^5, O(n^3) is 10^15 steps, hopeless.""",
+At n = 10^5, O(n^3) is 10^15 steps, hopeless.
+
+Option 1 in code:
+
+```python
+class Solution:
+    def longest_streak(self, ids: List[int]) -> int:
+        best = 0
+        for x in ids:
+            length = 1
+            while x + length in ids:  # O(n) search in a list, every step
+                length += 1
+            best = max(best, length)
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""Two ideas:
 
 1. Put the values in a **set** so "is x + 1 present?" is O(1) (the lesson's set tool for "have I seen it?").
@@ -2956,7 +3125,28 @@ def encode(strs): return ",".join(strs)
 def decode(s): return s.split(",")
 ```
 
-This is fast (O(total length)) but **wrong**: `["a,b"]` and `["a", "b"]` both encode to `"a,b"`. It also can't tell `[]` from `[""]`. Picking a rarer separator only makes the bug rarer, because the strings can contain any character. So the problem is about correctness, not speed.""",
+This is fast (O(total length)) but **wrong**: `["a,b"]` and `["a", "b"]` both encode to `"a,b"`. It also can't tell `[]` from `[""]`. Picking a rarer separator only makes the bug rarer, because the strings can contain any character. So the problem is about correctness, not speed.
+
+A slower version that does work turns every character into its number, so the separators can never be confused with the text:
+
+```python
+class Solution:
+    def encode(self, strs: List[str]) -> str:
+        out = ""
+        for s in strs:
+            # write each character as its number, so "," and ";" can only be separators
+            out += ",".join(str(ord(ch)) for ch in s) + ";"
+        return out
+
+    def decode(self, packed: str) -> List[str]:
+        out = []
+        for part in packed.split(";")[:-1]:  # [:-1] drops the empty piece after the last ";"
+            if part == "":
+                out.append("")
+            else:
+                out.append("".join(chr(int(num)) for num in part.split(",")))
+        return out
+```""",
         insight="""If each piece **announces its own length** before its contents, the decoder never has to guess where a string ends: it reads the length, then takes exactly that many characters, no matter what they are.
 
 The length itself needs an end marker, but that is safe: the length is only digits, so the first '#' after it must be the marker. Whatever comes after is counted, not searched. The statement's hint is "can contain any characters, including digits, #, commas", which tells you that every separator idea will fail.""",
@@ -3005,8 +3195,11 @@ Tiny example: `[1, 2, 3]` rotated by 1 becomes `[3, 1, 2]`.""",
         brute="""Do it one step at a time: take the last value off and put it at the front, k times.
 
 ```python
-for _ in range(k):
-    nums.insert(0, nums.pop())
+class Solution:
+    def rotate_right(self, nums: List[int], k: int) -> None:
+        for _ in range(k):
+            last = nums.pop()     # take the last value off
+            nums.insert(0, last)  # O(n): every other value shifts right
 ```
 
 `insert(0, ...)` shifts every value over, so each step is O(n), giving **O(n * k)**. At n = 10^5 and k = 10^5 that is 10^10 moves. Slicing a copy (`nums[:] = nums[-k:] + nums[:-k]`) is O(n) time but uses O(n) extra space.""",
@@ -3050,13 +3243,17 @@ Tiny example: changes `[2, 1, 3]`, k = 3. The runs [2, 1] and [3] both add to 3,
         brute="""Try every start and every end, and add up the run:
 
 ```python
-count = 0
-for i in range(n):
-    total = 0
-    for j in range(i, n):
-        total += changes[j]
-        if total == k:
-            count += 1
+class Solution:
+    def count_stretches(self, changes: List[int], k: int) -> int:
+        n = len(changes)
+        count = 0
+        for i in range(n):         # every start
+            total = 0
+            for j in range(i, n):  # every end
+                total += changes[j]
+                if total == k:
+                    count += 1
+        return count
 ```
 
 That is **O(n^2)**. At n = 2 * 10^4 that is 4 * 10^8 additions, too slow (especially in Python). A sliding window does not work because negative numbers mean growing the window can shrink the sum.""",
@@ -3101,7 +3298,28 @@ Return 4.""",
 Tiny example: 14 becomes "XIV": X is 10, then IV is 4.""",
         brute="""You could handle each digit with lots of if statements ("if the tens digit is 4, write XL, if it is 9, write XC, ..."). It works but is long and easy to get wrong.
 
-Speed is not the issue here: the number is at most 3999, so any approach is O(1). The goal is a short, correct method.""",
+Speed is not the issue here: the number is at most 3999, so any approach is O(1). The goal is a short, correct method.
+
+In code:
+
+```python
+class Solution:
+    def to_roman(self, num: int) -> str:
+        out = ""
+        # (place value, symbol for 1, symbol for 5, symbol for 10) at that place
+        places = [(1000, "M", "", ""), (100, "C", "D", "M"), (10, "X", "L", "C"), (1, "I", "V", "X")]
+        for value, one, five, ten in places:
+            digit = num // value % 10
+            if digit == 9:
+                out += one + ten
+            elif digit >= 5:
+                out += five + one * (digit - 5)
+            elif digit == 4:
+                out += one + five
+            else:
+                out += one * digit
+        return out
+```""",
         insight="""Treat the six subtractive pairs (CM, CD, XC, XL, IX, IV) as **symbols of their own**. Then you have 13 symbols, and the numeral is always built by taking the **largest symbol that still fits**, as many times as it fits, then moving to the next smaller one. That is a greedy rule, and with this symbol table it always gives the standard answer.
 
 A lookup table driving a loop is the arrays and hashing habit: put the rules in data instead of in if statements.""",
@@ -3143,9 +3361,16 @@ Tiny example: citations `[5, 5, 1]`. Two papers have at least 2 citations, but t
         brute="""Try every possible h from the largest down, and count qualifying papers each time:
 
 ```python
-for h in range(n, -1, -1):
-    if sum(1 for c in citations if c >= h) >= h:
-        return h
+class Solution:
+    def impact_score(self, citations: List[int]) -> int:
+        n = len(citations)
+        for h in range(n, -1, -1):  # largest possible score first
+            papers = 0
+            for c in citations:
+                if c >= h:
+                    papers += 1
+            if papers >= h:
+                return h
 ```
 
 That is **O(n^2)**: up to n + 1 values of h, each counted over n papers. At n = 5000 that is 25 million checks, slow in Python but borderline. Sorting gets it to O(n log n).""",
@@ -3187,7 +3412,36 @@ Return 3.""",
 Tiny example: "ABCD" on 2 lines puts A, C on line 0 and B, D on line 1, so the answer is "ACBD".""",
         brute="""Build the real 2-D picture: a grid with `rows` lines and enough columns, fill each character at its zigzag position with spaces elsewhere, then read it line by line skipping spaces. It works, but the grid has about `rows * len(s)` cells, up to 10^6 here, mostly empty, and the column math is fiddly.
 
-The good news: the efficient version is also O(n), it just skips the picture.""",
+The good news: the efficient version is also O(n), it just skips the picture.
+
+In code:
+
+```python
+class Solution:
+    def zigzag(self, s: str, rows: int) -> str:
+        if rows == 1:
+            return s
+        grid = [[" "] * len(s) for _ in range(rows)]
+        r, c = 0, 0
+        going_down = True
+        for ch in s:
+            grid[r][c] = ch
+            if r == rows - 1:
+                going_down = False
+            elif r == 0:
+                going_down = True
+            if going_down:
+                r += 1
+            else:  # diagonal: up one row, right one column
+                r -= 1
+                c += 1
+        out = ""
+        for row in grid:
+            for ch in row:
+                if ch != " ":
+                    out += ch
+        return out
+```""",
         insight="""Reading line by line only needs to know **which line each character lands on**, not its column. As you walk the string, the line number goes 0, 1, 2, ..., rows - 1, then back down to 0, and repeats. Keep one list per line, append each character to its line, and flip direction at the top and bottom.
 
 This is grouping by a key, the lesson's **group_by_key** idea, where the key is the line number. Watch the special case of a single line, where there is no bouncing.""",
@@ -3240,8 +3494,17 @@ Tiny example: `"  hi  there "` becomes `"there hi"`.""",
         brute="""Scan the string character by character, building each word, and insert each finished word at the front of a result list:
 
 ```python
-for each word found by scanning:
-    result.insert(0, word)
+class Solution:
+    def reverse_words(self, s: str) -> str:
+        result = []
+        word = ""
+        for ch in s + " ":  # the extra space makes sure the last word is saved
+            if ch != " ":
+                word += ch
+            elif word:
+                result.insert(0, word)  # O(w): shifts every word already there
+                word = ""
+        return " ".join(result)
 ```
 
 `insert(0, ...)` shifts the whole list each time, so with w words this is **O(w^2)**, and building the output with `+=` on strings can also be quadratic. At 10^4 characters it would still run, but it is clumsy. The clean version is O(n).""",
@@ -3272,11 +3535,13 @@ Tiny example: `[2, 1, 7]` contains 1 and 2 but not 3, so the answer is 3.""",
         brute="""Put everything in a set and count up from 1:
 
 ```python
-s = set(tickets)
-x = 1
-while x in s:
-    x += 1
-return x
+class Solution:
+    def smallest_missing(self, tickets: List[int]) -> int:
+        s = set(tickets)
+        x = 1
+        while x in s:
+            x += 1
+        return x
 ```
 
 This is O(n) time, which is great, but the set uses **O(n) extra space**, which the problem forbids. Sorting then scanning uses less space but costs O(n log n) time. Neither meets both limits.""",
@@ -3324,7 +3589,43 @@ Scan: index 0 holds 1 (good), index 1 holds -1, not 2. Return 2.""",
 Tiny example: words `["a", "b", "c"]`, width 3. "a b" fits on line 1 and is already 3 wide; "c" goes on the last line as "c  ".""",
         brute="""There is no faster trick to find here: any correct solution must look at every character once, which is O(total characters). The "brute force" risk is a messy solution: placing spaces one at a time in a loop until the line is full (round robin) works but is harder to reason about than a formula.
 
-So this problem is about **careful simulation**: splitting the work into clean steps and handling the special cases.""",
+So this problem is about **careful simulation**: splitting the work into clean steps and handling the special cases.
+
+In code:
+
+```python
+class Solution:
+    def justify(self, words: List[str], width: int) -> List[str]:
+        # 1. Split the words into lines
+        lines, cur = [], []
+        for w in words:
+            if cur and len(" ".join(cur + [w])) > width:
+                lines.append(cur)
+                cur = []
+            cur.append(w)
+
+        # 2. Full lines: hand out spaces one at a time, left to right, until the line is full
+        out = []
+        for line in lines:
+            if len(line) == 1:
+                out.append(line[0] + " " * (width - len(line[0])))
+                continue
+            letters = sum(len(w) for w in line)
+            gaps = [1] * (len(line) - 1)
+            i = 0
+            while letters + sum(gaps) < width:
+                gaps[i % len(gaps)] += 1
+                i += 1
+            text = line[0]
+            for gap, w in zip(gaps, line[1:]):
+                text += " " * gap + w
+            out.append(text)
+
+        # 3. The last line is left aligned
+        last = " ".join(cur)
+        out.append(last + " " * (width - len(last)))
+        return out
+```""",
         insight="""Split the problem into two jobs:
 
 1. **Which words go on each line?** Greedy: a new word fits if `letters so far + one space per gap + the new word <= width`. With the new word added, the number of gaps equals the number of words already on the line.

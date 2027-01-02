@@ -1272,7 +1272,14 @@ Example in words: `{[()()]}` is fine: each bracket closes the most recently open
         brute="""Keep deleting adjacent pairs `()`, `[]`, `{}` until nothing changes; balanced if the string ends up empty:
 
 ```python
-while changed: s = s.replace("()", "").replace("[]", "").replace("{}", "")
+class Solution:
+    def balanced(self, s: str) -> bool:
+        changed = True
+        while changed:
+            shorter = s.replace("()", "").replace("[]", "").replace("{}", "")
+            changed = shorter != s
+            s = shorter
+        return s == ""
 ```
 
 Each round is O(n) and you may need up to n / 2 rounds (deep nesting): O(n^2). For n = 10^4 that's around 10^8 character copies.""",
@@ -1305,8 +1312,18 @@ Example in words: `values = [5, 3, 9, 8, 2]`. After 3 the first bigger value is 
         brute="""For each query, find its position and scan right:
 
 ```python
-i = values.index(q)
-next((v for v in values[i+1:] if v > q), -1)
+class Solution:
+    def next_bigger(self, queries: List[int], values: List[int]) -> List[int]:
+        out = []
+        for q in queries:
+            i = values.index(q)  # find q
+            answer = -1
+            for v in values[i + 1:]:  # scan right for the first bigger value
+                if v > q:
+                    answer = v
+                    break
+            out.append(answer)
+        return out
 ```
 
 O(m * n) for m queries and n values. Fine at n = 1000 (a million steps), but it doesn't scale and misses the pattern interviewers are testing.""",
@@ -1335,7 +1352,16 @@ Example in words: `[70, 66, 68, 75, 71, 69, 76]`: day 0 (70) waits until day 3 (
         brute="""For each day, scan forward:
 
 ```python
-for i: answer[i] = next((j - i for j in range(i+1, n) if temps[j] > temps[i]), 0)
+class Solution:
+    def days_until_warmer(self, temps: List[int]) -> List[int]:
+        n = len(temps)
+        answer = [0] * n
+        for i in range(n):
+            for j in range(i + 1, n):  # scan forward for a warmer day
+                if temps[j] > temps[i]:
+                    answer[i] = j - i
+                    break
+        return answer
 ```
 
 O(n^2) when temperatures keep falling: 10^10 steps for n = 10^5.""",
@@ -1366,7 +1392,27 @@ Answer `[3, 1, 1, 3, 2, 1, 0]`.""",
 Example in words: push 4, 1, 6. The minimum is 1. Pop (removes 6): top is 1, minimum still 1.""",
         brute="""Store values in a list and compute `min(self.a)` in `get_min`. Correct, but `get_min` is O(n). With 3 * 10^4 calls on a big stack, that's up to about 10^9 steps.
 
-A single `self.min` variable is O(1) but **wrong**: after popping the minimum, you don't know the next smallest without scanning.""",
+A single `self.min` variable is O(1) but **wrong**: after popping the minimum, you don't know the next smallest without scanning.
+
+In code:
+
+```python
+class MinTracker:
+    def __init__(self):
+        self.a = []
+
+    def push(self, val: int) -> None:
+        self.a.append(val)
+
+    def pop(self) -> None:
+        self.a.pop()
+
+    def top(self) -> int:
+        return self.a[-1]
+
+    def get_min(self) -> int:
+        return min(self.a)  # looks at every value, every time
+```""",
         insight="""The minimum of a stack only depends on the items **below and including** the top. So when you push, remember the minimum at that moment right next to the value: push the pair `(val, min_so_far)`. Popping restores the previous minimum for free, because the item below carries its own snapshot. This is the stack idea from the lesson: the most recent state is the one you need.""",
         trace="""Example 1: `push 4, push 1, push 6, get_min, pop, top, get_min`.
 
@@ -1391,7 +1437,33 @@ A single `self.min` variable is O(1) but **wrong**: after popping the minimum, y
         restate="""Evaluate a calculation written in postfix order, where each operator comes after its two numbers. Division chops toward zero.
 
 Example in words: `[\"1\", \"2\", \"+\", \"3\", \"*\"]` means (1 + 2) * 3 = 9.""",
-        brute="""You could repeatedly scan the list for \"number, number, operator\", replace those three tokens with the result, and repeat. Each replacement rebuilds the list (O(n)) and there are about n / 2 operators: O(n^2). With 10^4 tokens that's around 10^8 steps, and the code is messy.""",
+        brute="""You could repeatedly scan the list for "number, number, operator", replace those three tokens with the result, and repeat. Each replacement rebuilds the list (O(n)) and there are about n / 2 operators: O(n^2). With 10^4 tokens that's around 10^8 steps, and the code is messy.
+
+In code:
+
+```python
+class Solution:
+    def eval_postfix(self, tokens: List[str]) -> int:
+        items = list(tokens)
+        while len(items) > 1:
+            # the first operator always has its two numbers right before it
+            i = 0
+            while items[i] not in ("+", "-", "*", "/"):
+                i += 1
+            a, b, op = int(items[i - 2]), int(items[i - 1]), items[i]
+            if op == "+":
+                value = a + b
+            elif op == "-":
+                value = a - b
+            elif op == "*":
+                value = a * b
+            else:
+                value = abs(a) // abs(b)  # divide, dropping the fraction
+                if (a < 0) != (b < 0):
+                    value = -value
+            items = items[:i - 2] + [str(value)] + items[i + 1:]  # rebuilds the list
+        return int(items[0])
+```""",
         insight="""An operator always applies to the **two most recent** values that haven't been used yet. Most recent = stack. Push numbers; on an operator pop two, compute, push the result back. Careful with order: the first pop is the **right** operand (lesson mistakes list).""",
         trace="""Example 1: `[\"1\", \"2\", \"+\", \"3\", \"*\"]`.
 
@@ -1416,7 +1488,29 @@ Answer 9.""",
         restate="""Drones fly on a line; the sign is the direction (+ right, - left), the size is the absolute value. A right-flyer meeting a left-flyer: the smaller one is destroyed, equal sizes both go. Which drones remain?
 
 Example in words: `[4, 9, -6]`: 9 meets -6 and wins. 4 and 9 fly the same way. Result `[4, 9]`.""",
-        brute="""Simulate: repeatedly find the first adjacent pair (positive, then negative), resolve it, and rebuild the list, until no such pair exists. Each collision costs O(n) to rebuild and there can be n collisions: O(n^2), 10^8 for n = 10^4.""",
+        brute="""Simulate: repeatedly find the first adjacent pair (positive, then negative), resolve it, and rebuild the list, until no such pair exists. Each collision costs O(n) to rebuild and there can be n collisions: O(n^2), 10^8 for n = 10^4.
+
+In code:
+
+```python
+class Solution:
+    def survivors(self, drones: List[int]) -> List[int]:
+        a = list(drones)
+        i = 0
+        while i < len(a) - 1:
+            if a[i] > 0 and a[i + 1] < 0:  # moving toward each other
+                if a[i] > -a[i + 1]:
+                    a.pop(i + 1)     # the right one is destroyed
+                elif a[i] < -a[i + 1]:
+                    a.pop(i)         # the left one is destroyed
+                else:
+                    a.pop(i + 1)     # equal size: both are destroyed
+                    a.pop(i)
+                i = 0  # start looking from the beginning again
+            else:
+                i += 1
+        return a
+```""",
         insight="""Process drones left to right and keep survivors on a **stack**. A new left-flyer can only hit the right-flyers at the **top** (the nearest ones). It keeps fighting the top until it's destroyed or no right-flyer is left. Each drone is pushed and popped at most once, so O(n), like the lesson's monotonic stack.""",
         trace="""Example 3: `[-2, 5, 1, -7, 4]`.
 
@@ -1442,7 +1536,28 @@ Answer `[-2, -7, 4]`.""",
         restate="""Clean up a Unix-style folder path: drop `.`, make `..` go up one folder (but never above the root), merge repeated slashes, and remove the trailing slash.
 
 Example in words: `/a/b/../../c` goes into a, into b, up twice to the root, then into c: `/c`.""",
-        brute="""You could use string replacements in a loop (replace \"//\" with \"/\", remove \"/./\", and cut \"name/..\" pairs) until nothing changes. That needs many passes, is O(n^2) in bad cases, and is very easy to get wrong (\"...\" and \"a..\" are real names).""",
+        brute="""Split the path into parts and drop the empty ones and the `.` ones. Then, while a `..` is left, find the first one and delete it together with the folder before it.
+
+Every round searches the list and shifts it, which is O(n), and there can be about n / 2 rounds: **O(n^2)**. It also walks over the same folders again and again.
+
+In code:
+
+```python
+class Solution:
+    def tidy_path(self, path: str) -> str:
+        parts = []
+        for part in path.split("/"):
+            if part != "" and part != ".":  # drop "//" gaps and "."
+                parts.append(part)
+        while ".." in parts:
+            i = parts.index("..")  # the first ".." always follows a real name (or nothing)
+            if i == 0:
+                parts.pop(0)       # already at the root, nowhere to go up
+            else:
+                parts.pop(i)       # remove ".."
+                parts.pop(i - 1)   # and the folder before it
+        return "/" + "/".join(parts)
+```""",
         insight="""\"`..` undoes the most recent folder\" is the **undo** signal from the lesson: use a stack of folder names. Split on `/` so you handle one piece at a time: skip empty pieces and `.`, pop on `..`, push anything else.""",
         trace="""Example 1: `\"/home//data/./reports/\"`.split(\"/\") = `['', 'home', '', 'data', '.', 'reports', '']`.
 
@@ -1469,7 +1584,24 @@ Join: `\"/home/data/reports\"`.""",
         restate="""Expand a compressed message where `k[text]` means text repeated k times, and these can be nested.
 
 Example in words: `3[ab]c` is \"ab\" three times then \"c\": \"abababc\".""",
-        brute="""Repeatedly find an innermost bracket (one with no `[` inside), expand it, and rebuild the whole string, until no brackets remain. Each round copies the string, and there's one round per bracket pair: roughly O(output length * number of brackets). It works, but it's slow and fiddly with multi-digit counts.""",
+        brute="""Repeatedly find an innermost bracket (one with no `[` inside), expand it, and rebuild the whole string, until no brackets remain. Each round copies the string, and there's one round per bracket pair: roughly O(output length * number of brackets). It works, but it's slow and fiddly with multi-digit counts.
+
+In code:
+
+```python
+class Solution:
+    def expand(self, s: str) -> str:
+        while "]" in s:
+            close = s.index("]")              # the first "]" ends an innermost bracket
+            start = s.rindex("[", 0, close)   # its "[" is the nearest one to the left
+            d = start
+            while d > 0 and s[d - 1].isdigit():  # walk left over every digit of the count
+                d -= 1
+            count = int(s[d:start])
+            inside = s[start + 1:close]
+            s = s[:d] + inside * count + s[close + 1:]  # rebuild the whole string
+        return s
+```""",
         insight="""Brackets nest, and when a `]` arrives you must return to what you were building before the matching `[`. That's the lesson's matching idea with a stack: on `[` save (text so far, repeat count) and start fresh; on `]` pop and combine `prev + cur * k`.""",
         trace="""Example 1: `\"3[ab]c\"`.
 
@@ -1494,7 +1626,30 @@ Example in words: `3[ab]c` is \"ab\" three times then \"c\": \"abababc\".""",
         restate="""List every balanced string with n opening and n closing symbols (the symbols come from `pair`, like \"()\").
 
 Example in words: n = 3 with \"()\" gives 5 strings: `((()))`, `(()())`, `(())()`, `()(())`, `()()()`.""",
-        brute="""Generate all 2^(2n) strings of the two symbols and keep the balanced ones (check each with a running depth counter). For n = 7 that's 2^14 = 16,384 strings, each checked in O(n): fine-ish, but it doubles with every extra character and wastes almost all its work on invalid strings.""",
+        brute="""Generate all 2^(2n) strings of the two symbols and keep the balanced ones (check each with a running depth counter). For n = 7 that's 2^14 = 16,384 strings, each checked in O(n): fine-ish, but it doubles with every extra character and wastes almost all its work on invalid strings.
+
+In code:
+
+```python
+class Solution:
+    def balanced_labels(self, n: int, pair: str) -> List[str]:
+        opener = pair[0]
+        out = []
+        for combo in product(pair, repeat=2 * n):  # every string of 2n symbols
+            depth = 0
+            ok = True
+            for ch in combo:
+                if ch == opener:
+                    depth += 1
+                else:
+                    depth -= 1
+                if depth < 0:  # closed something that was never opened
+                    ok = False
+                    break
+            if ok and depth == 0:
+                out.append("".join(combo))
+        return out
+```""",
         insight="""Build the string one symbol at a time and **never** make an illegal prefix:
 
 - an opener is allowed while fewer than n have been used,
@@ -1522,7 +1677,30 @@ The characters being built act as a stack: append to try a choice, recurse, pop 
         restate="""Trucks drive toward a depot and can't pass. A faster truck that catches a slower one ahead joins it as a convoy. How many convoys arrive?
 
 Example in words: target 12. Trucks at 10 and 8 both need 1 hour, so they form one convoy. The truck at 3 (3 hours) gets stuck behind the truck at 5 (7 hours). The truck at 0 needs 12 hours and arrives alone. 3 convoys.""",
-        brute="""Simulate hour by hour, or minute by minute, moving each truck and merging when positions meet. The time step must be tiny to catch exact meetings, and with 10^5 trucks over up to 10^6 miles that's enormous. Not practical.""",
+        brute="""For each truck, look at every truck ahead of it. If it would reach the end before one of them, or at the same time, it catches up and joins that convoy. If it catches nobody, it leads a convoy of its own, so count those.
+
+That compares every truck with every other truck: **O(n^2)**, about 10^10 checks for 10^5 trucks. Far too slow. (Simulating the trucks minute by minute is even worse, because the time step must be tiny to catch exact meetings.)
+
+In code:
+
+```python
+class Solution:
+    def convoy_count(self, target: int, position: List[int], speed: List[int]) -> int:
+        n = len(position)
+        leaders = 0
+        for i in range(n):
+            catches_someone = False
+            for j in range(n):
+                if position[j] > position[i]:  # truck j is ahead of truck i
+                    # hours to arrive = distance / speed, so compare the two without dividing
+                    time_i = (target - position[i]) * speed[j]
+                    time_j = (target - position[j]) * speed[i]
+                    if time_i <= time_j:  # i would arrive first or together: it catches up
+                        catches_someone = True
+            if not catches_someone:
+                leaders += 1  # nobody ahead slows it down, so it leads a convoy
+        return leaders
+```""",
         insight="""Only the **arrival time if alone** matters: `(target - position) / speed`. Go from the truck nearest the depot backward. A truck catches the convoy right ahead if its time is **not more** than that convoy's time; otherwise it's slower and leads a new convoy. Keep convoy times on a stack: it only grows with strictly larger times, a monotonic stack like the lesson's.""",
         trace="""Example 1: target 12. Sorted nearest first: (10, 2), (8, 4), (5, 1), (3, 3), (0, 1).
 
@@ -1549,8 +1727,16 @@ Example in words: `[3, 1, 4, 5, 2, 3]`: the bars 4 and 5 give a rectangle of hei
         brute="""Try every start and end, tracking the shortest bar:
 
 ```python
-for i: low = h[i]
-    for j >= i: low = min(low, h[j]); best = max(best, low * (j - i + 1))
+class Solution:
+    def largest_banner(self, heights: List[int]) -> int:
+        n = len(heights)
+        best = 0
+        for i in range(n):
+            low = heights[i]  # shortest bar from i to j
+            for j in range(i, n):
+                low = min(low, heights[j])
+                best = max(best, low * (j - i + 1))
+        return best
 ```
 
 O(n^2): 10^10 steps for n = 10^5.""",
@@ -1582,7 +1768,33 @@ Answer 8.""",
         restate="""Evaluate a string with non-negative integers, `+`, `-`, parentheses and spaces. A `-` can also be a sign at the start or right after `(`.
 
 Example in words: `7 - (2 + 3) + 1` is 7 - 5 + 1 = 3.""",
-        brute="""Repeatedly find an innermost `( ... )`, evaluate the flat expression inside, and paste the number back into the string; repeat until no parentheses remain. Each round rebuilds the string, so deep nesting costs O(n^2): around 10^10 for n = 3 * 10^5. Handling the minus signs that appear after pasting (like `1 - -2`) also gets messy.""",
+        brute="""Repeatedly find an innermost `( ... )`, evaluate the flat expression inside, and paste the number back into the string; repeat until no parentheses remain. Each round rebuilds the string, so deep nesting costs O(n^2): around 10^10 for n = 3 * 10^5. Handling the minus signs that appear after pasting (like `1 - -2`) also gets messy.
+
+In code:
+
+```python
+class Solution:
+    def calculate(self, s: str) -> int:
+        def flat(e):  # adds up an expression with no parentheses, like "7-5+1"
+            e = e.replace("--", "+").replace("+-", "-")  # signs left over from pasting
+            total, sign, num = 0, 1, 0
+            for ch in e + "+":  # the extra "+" makes sure the last number is added
+                if ch.isdigit():
+                    num = num * 10 + int(ch)
+                else:
+                    total += sign * num
+                    num = 0
+                    sign = 1 if ch == "+" else -1
+            return total
+
+        s = s.replace(" ", "")
+        while "(" in s:
+            close = s.index(")")             # the first ")" ends an innermost pair
+            start = s.rindex("(", 0, close)  # its "(" is the nearest one to the left
+            value = flat(s[start + 1:close])
+            s = s[:start] + str(value) + s[close + 1:]  # rebuild the whole string
+        return flat(s)
+```""",
         insight="""Without parentheses it's easy: keep a running `result` and the `sign` of the next number. A `(` starts a fresh sub-calculation, and you must remember the outer `result` and the sign in front of the parenthesis until the matching `)`. \"Remember until the matching close\" is the lesson's matching pattern: push `(result, sign)` on `(`, pop them on `)`.""",
         trace="""Example 1: `\"7 - (2 + 3) + 1\"` (spaces skipped).
 

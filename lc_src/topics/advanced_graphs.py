@@ -1073,7 +1073,35 @@ _LEARN = {
         restate="""You get an n x n table where a 1 at row i, column j means branches i and j are directly linked. Links chain together. Count how many separate regions there are.
 
 Tiny example: 3 branches where only 0 and 2 are linked: regions {0, 2} and {1}, so **2**.""",
-        brute="""For each pair of branches, search to see whether they are connected, then group them. That is n^2 searches of O(n^2) each (the table has n^2 cells): O(n^4). For n = 200 that is 1.6 billion steps.""",
+        brute="""For each pair of branches, search to see whether they are connected, then group them. That is n^2 searches of O(n^2) each (the table has n^2 cells): O(n^4). For n = 200 that is 1.6 billion steps.
+
+In code:
+
+```python
+class Solution:
+    def count_regions(self, linked: List[List[int]]) -> int:
+        n = len(linked)
+
+        def connected(start, goal):  # a full search for one pair
+            seen = {start}
+            stack = [start]
+            while stack:
+                u = stack.pop()
+                if u == goal:
+                    return True
+                for v in range(n):
+                    if linked[u][v] and v not in seen:
+                        seen.add(v)
+                        stack.append(v)
+            return False
+
+        regions = 0
+        for a in range(n):
+            # a new region only if it connects to no earlier branch
+            if not any(connected(a, b) for b in range(a)):
+                regions += 1
+        return regions
+```""",
         insight="""This is counting connected components again, just with the edges given as a table. A neat way to count components is **union-find**: start with n groups and merge the two ends of every link. Each merge of two *different* groups lowers the count by exactly 1, so you never need a separate counting pass.
 
 It is the lesson's **DSU template**: `find` with path compression and `union` by rank. (A DFS from each unvisited branch would also work; union-find is practice for the harder problems.)""",
@@ -1099,7 +1127,29 @@ Answer **2**.""",
         restate="""Servers pass an alert along one-way links, each link taking some milliseconds. Server k starts at time 0. When has every server received it? -1 if some server never does.
 
 Tiny example: links 1 -> 2 (5 ms) and 2 -> 3 (1 ms), start at 1: server 3 gets it at 6 ms, which is the last arrival, so **6**.""",
-        brute="""Try every route from k to every server and keep the fastest one for each. The number of routes grows exponentially with the number of servers. A slightly smarter brute force, Bellman-Ford (relax every edge n times), is O(n x E): 100 x 1000 = 100,000 steps here, fine, but it does not scale to large graphs.""",
+        brute="""Try every route from k to every server and keep the fastest one for each. The number of routes grows exponentially with the number of servers. A slightly smarter brute force, Bellman-Ford (relax every edge n times), is O(n x E): 100 x 1000 = 100,000 steps here, fine, but it does not scale to large graphs.
+
+In code:
+
+```python
+class Solution:
+    def alert_time(self, times: List[List[int]], n: int, k: int) -> int:
+        links = {i: [] for i in range(1, n + 1)}
+        for u, v, w in times:
+            links[u].append((v, w))
+
+        best = {i: inf for i in range(1, n + 1)}
+
+        def go(server, time, visited):  # walk every route that never repeats a server
+            best[server] = min(best[server], time)
+            for other, w in links[server]:
+                if other not in visited:
+                    go(other, time + w, visited | {other})
+
+        go(k, 0, {k})
+        slowest = max(best.values())
+        return slowest if slowest < inf else -1
+```""",
         insight="""Each server's arrival time is its **cheapest weighted path** from k, and the answer is the latest of those times. Edges have different weights, so BFS (which counts hops) is wrong.
 
 Use **Dijkstra** from the lesson: a min-heap of `(time, server)`. Pop the earliest arrival; the first pop of a server is final because all delays are non-negative. "Each edge takes w time" plus "how long until all" is the hint.""",
@@ -1126,7 +1176,41 @@ All 4 servers reached; the largest arrival is **4**.""",
         restate="""Desks sit at grid points, and a cable between two desks costs their Manhattan distance (|dx| + |dy|). Connect all desks (directly or through other desks) for the least total cost.
 
 Tiny example: desks (1,1) and (4,1): one cable of cost 3.""",
-        brute="""Try every possible set of n - 1 cables and keep the cheapest one that connects everything. With 300 desks there are about 45,000 possible cables, and the number of ways to choose 299 of them is astronomically large. Impossible.""",
+        brute="""Try every possible set of n - 1 cables and keep the cheapest one that connects everything. With 300 desks there are about 45,000 possible cables, and the number of ways to choose 299 of them is astronomically large. Impossible.
+
+In code:
+
+```python
+class Solution:
+    def min_wiring_cost(self, points: List[List[int]]) -> int:
+        n = len(points)
+        cables = []  # every possible cable: (cost, i, j)
+        for i in range(n):
+            for j in range(i + 1, n):
+                cost = abs(points[i][0] - points[j][0]) + abs(points[i][1] - points[j][1])
+                cables.append((cost, i, j))
+
+        def connects_all(chosen):
+            reached = {0}
+            grew = True
+            while grew:  # keep adding desks until nothing new is reached
+                grew = False
+                for _, i, j in chosen:
+                    if (i in reached) != (j in reached):
+                        reached.add(i)
+                        reached.add(j)
+                        grew = True
+            return len(reached) == n
+
+        best = inf
+        for chosen in combinations(cables, n - 1):  # every possible set of n - 1 cables
+            total = sum(cost for cost, _, _ in chosen)
+            if total < best and connects_all(chosen):
+                best = total
+        return best
+```
+
+This code is correct and passes the examples, but the biggest hidden tests are too much for it, so Submit can time out. That is why the next steps look for a faster idea.""",
         insight="""The cheapest way to connect everything has no loops (a loop always has a removable cable), so it is a **minimum spanning tree (MST)**.
 
 **Prim's algorithm** grows the tree greedily: keep, for every desk outside the tree, the cheapest cable that would attach it (`best[j]`). Repeatedly attach the outside desk with the smallest `best`, then update `best` using the new desk. Every pair of desks has a cable here (a *dense* graph), so a plain O(n^2) array scan beats a heap. "Connect all points with minimum total cost" is the MST signal.""",
@@ -1152,7 +1236,32 @@ Answer **13**.""",
         restate="""One-way flights have prices. Find the cheapest way from `src` to `dst` using at most `k` stops in between (so at most k + 1 flights). -1 if there is no such trip.
 
 Tiny example: 0 -> 1 costs 1, 1 -> 2 costs 1, 0 -> 2 costs 5. With k = 0 the answer is 5 (direct only); with k = 1 it is 2.""",
-        brute="""Explore every route from src with at most k + 1 flights using DFS and keep the cheapest that ends at dst. Each city can branch to up to n others, so this is up to n^(k+1) routes. For n = 100 and k = 5 that is 10^12. Too slow.""",
+        brute="""Explore every route from src with at most k + 1 flights using DFS and keep the cheapest that ends at dst. Each city can branch to up to n others, so this is up to n^(k+1) routes. For n = 100 and k = 5 that is 10^12. Too slow.
+
+In code:
+
+```python
+class Solution:
+    def cheapest_trip(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+        leaving = {city: [] for city in range(n)}
+        for a, b, price in flights:
+            leaving[a].append((b, price))
+
+        best = inf
+
+        def go(city, spent, used):  # try every route
+            nonlocal best
+            if city == dst:
+                best = min(best, spent)
+                return
+            if used == k + 1:  # no flights left
+                return
+            for other, price in leaving[city]:
+                go(other, spent + price, used + 1)
+
+        go(src, 0, 0)
+        return best if best < inf else -1
+```""",
         insight="""Plain Dijkstra keeps just one best price per city, but the cheapest route to a city might use too many stops, and Dijkstra would have thrown away a pricier route with fewer stops.
 
 Instead think in **rounds** (the lesson's Bellman-Ford idea): after round i, `cost[c]` is the cheapest price to reach c using at most i flights. Each round tries every flight once, using **last round's** prices (a copy), so a round adds at most one flight. Run k + 1 rounds. "At most k stops" is the hint to count edges instead of using plain Dijkstra.""",
@@ -1176,7 +1285,34 @@ Answer **600**. The 300 route needs 3 flights, which round 2 cannot build becaus
         restate="""Gene codes are 8 letters from A, C, G, T. One edit changes one letter, and every code you pass through after the start must be in the approved bank. What is the fewest number of edits to reach `end`? -1 if impossible.
 
 Tiny example: `ACGTACGT -> ACGTACGA` with that end code in the bank: **1** edit.""",
-        brute="""Try every sequence of edits with recursion, tracking the shortest that reaches end. Each code has 24 possible edits, so a depth of 10 already means 24^10, about 6 x 10^13 sequences. Hopeless without remembering visited codes.""",
+        brute="""Try every sequence of edits with recursion, tracking the shortest that reaches end. Each code has 24 possible edits, so a depth of 10 already means 24^10, about 6 x 10^13 sequences. Hopeless without remembering visited codes.
+
+In code:
+
+```python
+class Solution:
+    def fewest_edits(self, start: str, end: str, bank: List[str]) -> int:
+        def one_letter_apart(a, b):
+            different = 0
+            for x, y in zip(a, b):
+                if x != y:
+                    different += 1
+            return different == 1
+
+        best = inf
+
+        def go(code, edits, used):  # try every sequence of edits
+            nonlocal best
+            if code == end:
+                best = min(best, edits)
+                return
+            for other in bank:
+                if other not in used and one_letter_apart(code, other):
+                    go(other, edits + 1, used | {other})
+
+        go(start, 0, {start})
+        return best if best < inf else -1
+```""",
         insight="""Every edit costs the same and we want the fewest, so this is **BFS** where codes are nodes and one-letter edits are edges (exactly like the word chain problem). Each code has only 8 x 3 = 24 possible edits, so generate them and keep the ones in the bank (as a set, for O(1) lookups).""",
         trace="""Example 1: start `ACGTACGT`, end `ACGTACGA`, bank `[ACGTACGA]`.
 
@@ -1196,7 +1332,35 @@ Tiny example: `ACGTACGT -> ACGTACGA` with that end code in the bank: **1** edit.
         restate="""Each cell of an n x n grid has a different height. At time t you can swim between neighboring cells only if both are at most t tall. What is the earliest t at which you can get from the top left to the bottom right?
 
 Tiny example: `[[0, 2], [1, 3]]`. The goal itself has height 3, so you need at least t = 3, and at t = 3 everything is swimmable: **3**.""",
-        brute="""Try t = 0, 1, 2, ... and for each one run a BFS to see whether the goal is reachable using only cells with height <= t. Up to n^2 values of t times an O(n^2) search: O(n^4). For n = 30 that is about 800,000 steps, fine here but wasteful; binary search on t would cut it to O(n^2 log n).""",
+        brute="""Try t = 0, 1, 2, ... and for each one run a BFS to see whether the goal is reachable using only cells with height <= t. Up to n^2 values of t times an O(n^2) search: O(n^4). For n = 30 that is about 800,000 steps, fine here but wasteful; binary search on t would cut it to O(n^2 log n).
+
+In code:
+
+```python
+class Solution:
+    def earliest_escape(self, grid: List[List[int]]) -> int:
+        n = len(grid)
+
+        def can_escape(t):  # BFS that only uses cells with height <= t
+            if grid[0][0] > t:
+                return False
+            seen = {(0, 0)}
+            queue = deque([(0, 0)])
+            while queue:
+                r, c = queue.popleft()
+                if (r, c) == (n - 1, n - 1):
+                    return True
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in seen and grid[nr][nc] <= t:
+                        seen.add((nr, nc))
+                        queue.append((nr, nc))
+            return False
+
+        t = 0
+        while not can_escape(t):  # a new BFS for every t
+            t += 1
+        return t
+```""",
         insight="""For a given path, the time you need is the **highest cell on it**. You want the path whose highest cell is as low as possible (a *bottleneck* or *minimax* path).
 
 That is Dijkstra from the lesson, except a path's cost is `max` instead of `+`: pushing a neighbor costs `max(level so far, neighbor height)`. The first time the goal is popped, its level is the answer. The hint is "earliest time" combined with "both cells at most t".""",
@@ -1219,7 +1383,33 @@ That is Dijkstra from the lesson, except a path's cost is `max` instead of `+`: 
         restate="""You have a pile of flight tickets `[from, to]` from one trip that started at `start` and used every ticket exactly once. Put the airports in travel order. If several orders work, return the alphabetically smallest one.
 
 Tiny example: tickets `[["ATL","BOS"], ["BOS","DEN"]]` from ATL: `["ATL", "BOS", "DEN"]`.""",
-        brute="""Backtracking: sort the tickets, and from the current airport try each unused ticket in alphabetical order. If you get stuck before using every ticket, undo and try the next one. The first full trip found is the smallest. In the worst case this explores a huge number of partial trips (exponential in the number of tickets).""",
+        brute="""Backtracking: sort the tickets, and from the current airport try each unused ticket in alphabetical order. If you get stuck before using every ticket, undo and try the next one. The first full trip found is the smallest. In the worst case this explores a huge number of partial trips (exponential in the number of tickets).
+
+In code:
+
+```python
+class Solution:
+    def rebuild_trip(self, tickets: List[List[str]], start: str) -> List[str]:
+        ordered = sorted(tickets)  # alphabetical, so the first full trip is the smallest
+        used = [False] * len(ordered)
+        path = [start]
+
+        def go():
+            if len(path) == len(ordered) + 1:  # every ticket is used
+                return True
+            for i, (a, b) in enumerate(ordered):
+                if not used[i] and a == path[-1]:
+                    used[i] = True
+                    path.append(b)
+                    if go():
+                        return True
+                    used[i] = False  # stuck later on, so undo and try the next ticket
+                    path.pop()
+            return False
+
+        go()
+        return path
+```""",
         insight="""Using every edge exactly once is called an **Eulerian path**. Greedily taking the smallest destination almost works, but can walk into a dead end too early (example 3).
 
 **Hierholzer's algorithm** fixes that: walk greedily, and when you are stuck at an airport (no tickets left there), that airport must be the **last** stop of whatever remains. So add it to the route at that moment, and reverse the route at the end. Store each airport's destinations in reverse sorted order so `pop()` returns the smallest in O(1).""",
@@ -1248,7 +1438,21 @@ Reversed: **ATL, BOS, DEN, MIA**. In example 3 (ATL->MIA, ATL->BOS, MIA->ATL) th
         restate="""Some language uses lowercase letters in an unknown order. You get a word list that is sorted in that language. Return any letter order that is consistent with the list, or `""` if none can be.
 
 Tiny example: `["b", "a"]` means b comes before a, so `"ba"`.""",
-        brute="""Try every permutation of the letters and check whether the list is sorted under it. With up to 26 letters that is 26! (about 4 x 10^26) permutations. Even 10 letters is 3.6 million permutations, each needing a full check.""",
+        brute="""Try every permutation of the letters and check whether the list is sorted under it. With up to 26 letters that is 26! (about 4 x 10^26) permutations. Even 10 letters is 3.6 million permutations, each needing a full check.
+
+In code:
+
+```python
+class Solution:
+    def alien_order(self, words: List[str]) -> str:
+        letters = sorted(set("".join(words)))
+        for order in permutations(letters):  # every possible alphabet
+            place = {ch: i for i, ch in enumerate(order)}
+            as_numbers = [[place[ch] for ch in w] for w in words]
+            if as_numbers == sorted(as_numbers):  # is the list sorted under this alphabet?
+                return "".join(order)
+        return ""
+```""",
         insight="""Sorted order only tells you something at the **first position where two neighboring words differ**: that gives one rule "letter a comes before letter b". Those rules are directed edges between letters.
 
 A valid alphabet is a **topological order** of those letters, so use Kahn's algorithm from the Graphs lesson. A cycle in the rules, or a longer word listed before its own prefix (like "abc" before "ab"), means no alphabet works. "Order" + "before" is the topological sort hint.""",

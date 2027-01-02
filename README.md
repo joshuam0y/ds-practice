@@ -14,7 +14,7 @@ assessment. Everything runs in the browser: no backend, no build step to serve i
   the pattern, the core idea, a commented Python 3 template, a worked example, step-through visualizers with a trace
   table, complexity, how to explain it in an interview, common mistakes, a quiz, and its problems from easy to hard.
 - **Problems:** list with search and filters (topic, difficulty, status, tag). Each problem page has a
-  "Learn this problem" walkthrough (plain restatement, brute force and why it is slow, the key insight, a trace,
+  "Learn this problem" walkthrough (plain restatement, the full runnable brute force and why it is slow, the key insight, a trace,
   the solution built up in chunks), guided mode (small questions and fill-in-the-blank code), progressive hints,
   a revealable solution with a line-by-line walkthrough, and a code editor with Run (examples and your own cases)
   and Submit (every hidden test). Failed submissions show the failing test, what it checks, and a targeted tip.

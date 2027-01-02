@@ -510,10 +510,13 @@ Tiny example: scores `[2, 4, 4, 9]`, cutoff `5`. The scores below 5 are 2, 4, 4,
     brute="""Walk the list and count:
 
 ```python
-count = 0
-for s in scores:
-    if s < cutoff:
-        count += 1
+class Solution:
+    def count_below(self, scores: List[int], cutoff: int) -> int:
+        count = 0
+        for s in scores:
+            if s < cutoff:
+                count += 1
+        return count
 ```
 
 This is **O(n)**: one check per score. For one question that is fine. But the statement says the question is asked often on a large list. With n = 10^5 scores and 10^5 questions, that is 10^10 checks, far more than the roughly 10^7 to 10^8 simple steps Python does per second.""",
@@ -558,7 +561,12 @@ Tiny example: sales `[5, 1, 2]`, question `[1, 2]` means day 1 + day 2 = 1 + 2 =
     brute="""Answer each question by adding its range:
 
 ```python
-answers = [sum(sales[s:e + 1]) for s, e in queries]
+class Solution:
+    def range_totals(self, sales: List[int], queries: List[List[int]]) -> List[int]:
+        answers = []
+        for s, e in queries:
+            answers.append(sum(sales[s:e + 1]))  # adds up to n days for every query
+        return answers
 ```
 
 Each `sum` touches up to n days, so with q questions the total is **O(n * q)**. With n = 10^5 days and q = 10^5 questions that is up to 10^10 additions, far too slow. The waste: the same days get added again and again by overlapping questions.""",
@@ -610,10 +618,14 @@ Tiny example: `[10, 3, 7]`. The pairs give gaps 7, 3 and 4, so the answer is 3 (
     brute="""Try every pair:
 
 ```python
-best = inf
-for i in range(n):
-    for j in range(i + 1, n):
-        best = min(best, abs(a[i] - a[j]))
+class Solution:
+    def smallest_gap(self, readings: List[int]) -> int:
+        n = len(readings)
+        best = inf
+        for i in range(n):
+            for j in range(i + 1, n):
+                best = min(best, abs(readings[i] - readings[j]))
+        return best
 ```
 
 That is about n^2 / 2 pairs: **O(n^2)**. For n = 10^5 that is 5 * 10^9 comparisons, which would take minutes in Python.""",
